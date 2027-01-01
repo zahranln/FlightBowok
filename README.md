@@ -19,4 +19,5 @@ Butuh Node.js 22 atau lebih baru.
 - Model SR-71: [Lockheed SR-71 Blackbird](https://sketchfab.com/3d-models/lockheed-sr-71-blackbird-1850c7bb7ac54902bd9868381ff8b652) oleh helijah, lisensi Sketchfab Standard. Filenya tidak boleh disebar, jadi tidak ada di repo ini. Unduh sendiri ke `jet/`, lalu jalankan `python jet/build_unduhan.py sr71`.
 - Citra satelit: Esri, Maxar, Earthstar Geographics. Cek syarat pakai Esri sebelum game ini disebar ke publik.
 - Medan: [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (AWS Open Data, Mapzen). Medan Jawa ikut disimpan di `src/medan/`.
+- Lampu kota waktu malam: [NASA EOSDIS GIBS](https://earthdata.nasa.gov/gibs), Black Marble 2012.
 - Bola dunia: CesiumJS, Apache 2.0.

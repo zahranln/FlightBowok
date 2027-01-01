@@ -20,6 +20,12 @@ G.spawn(1);let U=G.enu(...G.RA).u;w=run(240,j=>{const P=G.geo(j.p),q=G.runway(P.
  if(j.ground)return{brake:1,thr:-1};const want=26+2+Math.max(0,(250-q.s))*.055,tv=j.agl<14?1.4:4.4+(j.h-want)*.12,e2=(j.sink-tv)*.05;return{pitch:Math.max(-1,Math.min(1,e2*1.2)),thr:Math.max(-1,Math.min(1,(76-j.V)*.3))}},gr,j=>j.ground&&j.V<.5);
 const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok('mendarat di Halim',!w&&G.J.ground&&G.J.V<1&&q.s<G.RL,(w||'')+' berhenti di '+q.s.toFixed(0)+'/'+G.RL.toFixed(0)+' m, sentuhan '+(G.J.touch||0).toFixed(1));
 G.spawn(2);w=run(60,{pitch:-.5},gr);ok('nabrak terdeteksi',!!w,w);
+// malam: tombol N, matahari di bawah dan bulan di atas kaki langit di semua tempat, lampu kota tergambar
+const N=()=>dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN'})),tinggi=(d,s)=>s*Cesium.Cartesian3.dot(d,Cesium.Cartesian3.normalize(Cesium.Cartesian3.fromArray(G.J.p),new Cesium.Cartesian3())),sun=()=>tinggi(G.W.scene.context.uniformState.sunDirectionWC,1);
+N();for(let i=0;i<9;i++){G.spawn(i);G.W.render();ok('malam, tempat '+i,G.malam&&sun()<-.2&&tinggi(G.MOON.direction,-1)>.2,sun().toFixed(2)+' bulan '+tinggi(G.MOON.direction,-1).toFixed(2))}
+{const a=fetch,c=Object.assign(document.createElement('canvas'),{width:256,height:256});c.getContext('2d').fillStyle='#fff';c.getContext('2d').fillRect(0,0,256,256);const b=await new Promise(r=>c.toBlob(r));window.fetch=()=>Promise.resolve(new Response(b));
+ for(const z of[8,12,16]){const t=(await G.lamps(203<<z-8,132<<z-8,z)).getContext('2d').getImageData(0,0,256,256).data;let n=0;for(let i=3;i<t.length;i+=4)n+=t[i]>200;ok('lampu kota tingkat '+z,n>500,n)}window.fetch=a}
+N();G.spawn(2);G.W.render();ok('N lagi: siang',!G.malam&&sun()>.2,sun().toFixed(2));
 for(const k of['7/101/66','10/815/529','13/6526/4237'])ok('medan dari PC '+k,(await fetch('medan://pc/'+k+'.png')).status==200,'');
 ok('medan luar Jawa dari internet',(await fetch('medan://pc/10/759/428.png')).status==204,'');
 // tombol sungguhan, dari keydown sampai gerak jet
@@ -42,6 +48,7 @@ tekan(9);ok('Menu ke menu',G.mode=='menu','');document.activeElement.blur();teka
 tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i==3,document.activeElement.dataset.i);tekan(12);tekan(0);ok('A memulai tempat terpilih',G.mode=='load',G.mode);
 // bantuan: jet berhenti, isinya ada, dan stik ke atas tidak membukanya
 while(G.mode=='load')await new Promise(r=>setTimeout(r,100));atur([0,-1,0,0]);G.pad(.01);atur(O);G.pad(.01);ok('stik atas tidak membuka bantuan',G.mode=='fly',G.mode);
+atur(O,13);G.pad(.01);atur(O);G.pad(.01);ok('D-pad bawah: malam',G.malam,'');tekan(13);ok('D-pad bawah lagi: siang',!G.malam,'');
 tekan(12);const th=G.J.t;await new Promise(r=>setTimeout(r,300));ok('D-pad atas: bantuan terbuka, jet berhenti',G.mode=='help'&&G.J.t==th&&document.getElementById('help').innerText.includes('Afterburner'),G.mode);tekan(12);ok('D-pad atas lagi: lanjut terbang',G.mode=='fly',G.mode);
 for(const[k,m]of[['KeyH','help'],['Escape','fly'],['KeyH','help'],['KeyH','fly']]){dispatchEvent(new KeyboardEvent('keydown',{code:k}));ok(k+' -> '+m,G.mode==m&&document.getElementById('help').hidden==(m=='fly'),G.mode)}
 navigator.getGamepads=()=>[null];G.pad(.01);G.spawn(2);G.sim(.3);ok('controller dicabut: kemudi netral',Math.abs(nx('u',ar.e))<.001,'');navigator.getGamepads=asli;

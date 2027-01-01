@@ -20,6 +20,9 @@ G.spawn(1);let U=G.enu(...G.RA).u;w=run(240,j=>{const P=G.geo(j.p),q=G.runway(P.
  if(j.ground)return{brake:1,thr:-1};const want=26+2+Math.max(0,(250-q.s))*.055,tv=j.agl<14?1.4:4.4+(j.h-want)*.12,e2=(j.sink-tv)*.05;return{pitch:Math.max(-1,Math.min(1,e2*1.2)),thr:Math.max(-1,Math.min(1,(76-j.V)*.3))}},gr,j=>j.ground&&j.V<.5);
 const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok('mendarat di Halim',!w&&G.J.ground&&G.J.V<1&&q.s<G.RL,(w||'')+' berhenti di '+q.s.toFixed(0)+'/'+G.RL.toFixed(0)+' m, sentuhan '+(G.J.touch||0).toFixed(1));
 G.spawn(2);w=run(60,{pitch:-.5},gr);ok('nabrak terdeteksi',!!w,w);
+// malam otomatis: jam tiruan, jam 12 siang di Jakarta = malam di Grand Canyon, dan sebaliknya sesudah 12 jam
+const jam=Date.now;let geser=Date.parse('2027-01-01T05:00:00Z')-jam();Date.now=()=>jam()+geser;
+G.spawn(2);const a1=G.malam;G.spawn(8);const a2=G.malam;geser+=432e5;G.spawn(2);const a3=G.malam;G.spawn(8);ok('siang dan malam ikut jam di tempatnya',!a1&&a2&&a3&&!G.malam,[a1,a2,a3,G.malam]);geser-=432e5;G.spawn(2);
 // malam: tombol N, matahari di bawah dan bulan di atas kaki langit di semua tempat, lampu kota tergambar
 const N=()=>dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN'})),tinggi=(d,s)=>s*Cesium.Cartesian3.dot(d,Cesium.Cartesian3.normalize(Cesium.Cartesian3.fromArray(G.J.p),new Cesium.Cartesian3())),sun=()=>tinggi(G.W.scene.context.uniformState.sunDirectionWC,1);
 N();for(let i=0;i<9;i++){G.spawn(i);G.W.render();ok('malam, tempat '+i,G.malam&&sun()<-.2&&tinggi(G.MOON.direction,-1)>.2,sun().toFixed(2)+' bulan '+tinggi(G.MOON.direction,-1).toFixed(2))}
@@ -49,6 +52,7 @@ tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i
 // bantuan: jet berhenti, isinya ada, dan stik ke atas tidak membukanya
 while(G.mode=='load')await new Promise(r=>setTimeout(r,100));atur([0,-1,0,0]);G.pad(.01);atur(O);G.pad(.01);ok('stik atas tidak membuka bantuan',G.mode=='fly',G.mode);
 atur(O,13);G.pad(.01);atur(O);G.pad(.01);ok('D-pad bawah: malam',G.malam,'');tekan(13);ok('D-pad bawah lagi: siang',!G.malam,'');
+tekan(14);await new Promise(r=>setTimeout(r,300));ok('D-pad kiri: lampu pesawat nyala',G.NAV.show&&Cesium.Cartesian3.distance(G.NAV._baseVolumeWC.center,new Cesium.Cartesian3(...G.J.p))<50,'');dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));await new Promise(r=>setTimeout(r,300));ok('L: lampu pesawat mati',!G.NAV.show,'');
 tekan(12);const th=G.J.t;await new Promise(r=>setTimeout(r,300));ok('D-pad atas: bantuan terbuka, jet berhenti',G.mode=='help'&&G.J.t==th&&document.getElementById('help').innerText.includes('Afterburner'),G.mode);tekan(12);ok('D-pad atas lagi: lanjut terbang',G.mode=='fly',G.mode);
 for(const[k,m]of[['KeyH','help'],['Escape','fly'],['KeyH','help'],['KeyH','fly']]){dispatchEvent(new KeyboardEvent('keydown',{code:k}));ok(k+' -> '+m,G.mode==m&&document.getElementById('help').hidden==(m=='fly'),G.mode)}
 navigator.getGamepads=()=>[null];G.pad(.01);G.spawn(2);G.sim(.3);ok('controller dicabut: kemudi netral',Math.abs(nx('u',ar.e))<.001,'');navigator.getGamepads=asli;
@@ -60,6 +64,8 @@ const besar=new Set();for(const k in G.JETS){await G.pick(k);const b0=besar.size
  const U=G.enu(...G.RA).u,vt=76*Math.max(1,Math.sqrt(G.jet.m/G.jet.A/346));G.spawn(1);w=run(240,j=>{const P=G.geo(j.p),q=G.runway(P.longitude*57.29578,P.latitude*57.29578);
   if(j.ground)return{brake:1,thr:-1};const want=28+Math.max(0,(250-q.s))*.055,tv=j.agl<14?1.4:4.4+(j.h-want)*.12,e2=(j.sink-tv)*.05;return{pitch:Math.max(-1,Math.min(1,e2*1.2)),thr:Math.max(-1,Math.min(1,(vt-j.V)*.3))}},gr,j=>j.ground&&j.V<.5);
  const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok(k+' mendarat',!w&&G.J.ground&&G.J.V<1&&q.s<G.RL,(w||'')+' '+q.s.toFixed(0)+' m')}
+// lampu pesawat menempel di ujung sayap F-14 yang terbuka maupun terlipat
+dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));await G.pick('F-14');G.spawn(2);{const x=s=>{G.J.sweep=s;G.pose(0);return[0,1].map(i=>+G.NAV.get(i).position.y.toFixed(2))},a=x(0),b=x(1);ok('lampu F-14 ikut sayap',a[0]>9&&b[0]<8&&a[1]==-a[0]&&b[1]==-b[0],a+' -> '+b)}dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));
 // SR-71: cuma ada kalau src/sr71.glb ada. Di 24 km harus jauh lebih kencang daripada suara
 if(G.JETS['SR-71']){await G.pick('SR-71');G.spawn(2);const P=G.geo(G.J.p),c=Cesium.Cartesian3.fromRadians(P.longitude,P.latitude,24e3);G.J.p=[c.x,c.y,c.z];G.J.v=G.J.f.map(x=>x*700);w=run(200,{ab:1},()=>0);ok('SR-71 di 24 km',!w&&G.J.mach>2.5&&G.J.mach<3.6,'Mach '+G.J.mach.toFixed(2)+' h '+G.J.h.toFixed(0))}
 // flap, aileron, kemudi ekor tegak: [2] kolom ketiga baris pertama dst; yang dicek arah gerak ujung belakangnya dibanding posisi diam
@@ -73,7 +79,7 @@ for(const k in G.JETS){
   c.push(k=='SR-71'?ada('elevL')&&ada('elevR'):ada('flapL')||ada('ailL'));
   ok(k+': sirip sayap dan ekor tegak bergerak ke arah yang benar',c.every(Boolean),JSON.stringify(c));
 }
-// kokpit: cuma tampil di kamera kokpit, bagian yang benar per pesawat, layarnya terisi, dan angka HUD menempel di arah hidung
+// kokpit: cuma tampil di kamera kokpit, bagian yang benar per pesawat, dan layarnya terisi
 {const K=G.kokpit,tampil=()=>Object.keys(K.n).filter(k=>K.n[k].show).sort().join(),frame=()=>G.W.render();
 for(const k in G.JETS){await G.pick(k);const f=G.JETS[k].file,sisi=['F-22','F-16','F-35'].includes(k);G.fly(2);G.view=0;frame();const luar=K.m.show;G.view=1;K.kv.width=K.kv.width;await new Promise(r=>setTimeout(r,60));frame();
  const px=K.kv.getContext('2d').getImageData(0,0,1536,1024).data;let n=0;for(let i=0;i<px.length;i+=404)n+=px[i]+px[i+1]+px[i+2]>200;

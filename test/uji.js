@@ -1,5 +1,5 @@
 // uji fisika, dijalankan di dalam halaman lewat `npm test`. Butuh window.game dari src/game.html
-(()=>{const G=game,R=[],ok=(n,c,x)=>R.push((c?'ok   ':'GAGAL ')+n+'  '+x);
+(async()=>{const G=game,R=[],ok=(n,c,x)=>R.push((c?'ok   ':'GAGAL ')+n+'  '+x);
 const Z={pitch:0,roll:0,yaw:0,thr:0,ab:0,brake:0},run=(s,c,gr,stop)=>{let w;for(let t=0;t<s&&!w;t+=.01){const o=typeof c=='function'?c(G.J):c;w=G.step(G.J,{...Z,...o},.01,gr(G.J));if(stop&&stop(G.J))break}return w};
 const gr=()=>26,km=()=>G.J.V*3.6;
 G.spawn(0);let w=run(20,{},gr);ok('diam di landasan',!w&&G.J.V<.01,km());
@@ -18,4 +18,6 @@ G.spawn(1);let U=G.enu(...G.RA).u;w=run(240,j=>{const P=G.geo(j.p),q=G.runway(P.
  if(j.ground)return{brake:1,thr:-1};const want=26+2+Math.max(0,(250-q.s))*.055,tv=j.agl<14?1.4:4.4+(j.h-want)*.12,e2=(j.sink-tv)*.05;return{pitch:Math.max(-1,Math.min(1,e2*1.2)),thr:Math.max(-1,Math.min(1,(76-j.V)*.3))}},gr,j=>j.ground&&j.V<.5);
 const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok('mendarat di Halim',!w&&G.J.ground&&G.J.V<1&&q.s<G.RL,(w||'')+' berhenti di '+q.s.toFixed(0)+'/'+G.RL.toFixed(0)+' m, sentuhan '+(G.J.touch||0).toFixed(1));
 G.spawn(2);w=run(60,{pitch:-.5},gr);ok('nabrak terdeteksi',!!w,w);
+for(const k of['7/101/66','10/815/529','13/6526/4237'])ok('medan dari PC '+k,(await fetch('medan://pc/'+k+'.png')).status==200,'');
+ok('medan luar Jawa dari internet',(await fetch('medan://pc/10/759/428.png')).status==204,'');
 return R})()

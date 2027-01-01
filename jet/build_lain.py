@@ -20,6 +20,13 @@ def normal(p):
 def pieces(p): # nomor potongan yang saling menempel, per segitiga
     _,w=np.unique(np.round(p.reshape(-1,3),3),axis=0,return_inverse=True);J=w.reshape(-1,3);m=J.max()+1
     return cc(coo_matrix((np.ones(len(J)*2),(np.r_[J[:,0],J[:,1]],np.r_[J[:,1],J[:,2]])),(m,m)),False)[1][J[:,0]]
+def wing(p,s,oz): # sayap F-14 kulitnya utuh sampai ke dalam badan, jadi cukup diambil lewat segitiga yang berbagi sisi
+    e={};k=np.round(p,4)
+    for i,t in enumerate(k):
+        for a,b in((0,1),(1,2),(2,0)):e.setdefault(tuple(sorted((tuple(t[a]),tuple(t[b])))),[]).append(i)
+    A=np.array([v for v in e.values() if len(v)==2]);L=cc(coo_matrix((np.ones(len(A)),(A[:,0],A[:,1])),(len(p),)*2),False)[1];m=np.zeros(len(p),bool)
+    q=p*[s,1,1]+[0,0,oz];lo=np.full((L.max()+1,3),9e9);hi=-lo;np.minimum.at(lo,L,q.min(1));np.maximum.at(hi,L,q.max(1))
+    return ((lo>[2.25,.17,-1.5]).all(1)&(hi<[9.8,.46,2.35]).all(1))[L]
 def cut(p,n,s,oz): # sirip belakang F-35 menyatu dengan badan: dipotong di garis x = 1,66 m, lalu kedua lubangnya ditutup
     x,y,z=p[...,0]*s,p[...,1],p[...,2]+oz;m=(x.mean(1)>1.67)&(z<-2.53-(x-1.76)*.66).all(1)&(y.max(1)<.2)&(y.min(1)>-.25)
     near=np.abs(x.mean(1)-1.66)<.6;edges=lambda k:{tuple(sorted((tuple(t[a]),tuple(t[b])))) for t in np.round(p[k],3) for a,b in((0,1),(1,2),(2,0))}
@@ -61,6 +68,8 @@ def build(name,node,stab,eng,noz,cat):
     for p,_ in F.values():p[...,2]-=oz
     p,n=F['body'];body=np.ones(len(p),bool);parts={};piv={}
     L=pieces(p);caps=[]
+    if name=='f14':
+        for k,s in(('wingL',1),('wingR',-1)):m=wing(p,s,oz);parts[k]=(p[m],n[m]);body&=~m;piv[k]=np.array([s*2.72,.3,1.35-oz]) # engsel aslinya 2,72 m dari garis tengah
     for k,s in(('stabL',1),('stabR',-1)):
         if name=='f35':
             m,c,cn=cut(p,n,s,oz);parts[k]=(np.concatenate([p[m],c]),np.concatenate([n[m],-cn]));caps.append((c,cn));body&=~m;piv[k]=np.array([s*stab[0],c[...,1].mean(),p[m][...,2].min()*.5+p[m][np.abs(p[m][...,0])<1.8][...,2].max()*.5]);continue

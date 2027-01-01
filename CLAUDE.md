@@ -17,7 +17,7 @@ Jangan baca `Raptor.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
 
 ## Yang gampang bikin salah
 - Vektor pesawat di koordinat ECEF: `f` depan, `u` atas, kiri = `cross(u,f)`. Satuan SI.
-- Node di `jet.glb`: body, stabL, stabR, nozzle, canopy, cockpit, glass, gearUp, gearDown, flameL, flameR. Hidung ke +Z, atas +Y.
+- Node di `jet.glb`: body, stabL, stabR, nozzle, canopy, cockpit, glass, gearUp, gearDown, flameL, flameR. F-14 punya tambahan wingL, wingR; F-16 dan F-35 cuma flameL. Hidung ke +Z, atas +Y.
 - `basePath` di `getModel()` harus beda tiap pesawat. Kalau sama, Cesium menampilkan model pertama terus.
 - Landasan Halim diukur dari foto satelit dan medan di sekitarnya diratakan di `heights()`. `groundAt()` harus memakai tinggi yang sama (`RH`).
 - Blok `location.protocol=='file:'` memperbaiki worker Cesium yang diblokir Chrome. Kalau dihapus, bumi tidak muncul.

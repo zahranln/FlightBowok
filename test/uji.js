@@ -94,6 +94,15 @@ ok('F-16 paling cepat berguling, F-14 paling lambat',['F-15','F-18','F-22','F-35
 ok('160 km/j: nosel F-22 dan Su-57 masih mengangkat hidung, F-15 tidak',Math.min(angkat['F-22'],angkat['Su-57'])>angkat['F-15']+15,JSON.stringify(angkat));
 await G.pick('F-22');G.spawn(2);G.J.v=G.J.f.map(x=>x*125);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));G.sim(.1);ok('T menyalakan manuver',G.J.man>.9,G.J.man);dispatchEvent(new KeyboardEvent('keyup',{code:'KeyT'}));G.sim(.1);ok('T dilepas: batas kembali',G.J.man==0,'');
 navigator.getGamepads=()=>[null,gp];tes(O,[10],.1);G.J.v=G.J.f.map(x=>x*125);atur(O,10);G.pad(.01);G.sim(.1);ok('tekan stik kiri: manuver',G.J.man>.9,'');atur(O);G.pad(.01);navigator.getGamepads=asli;
+// data asli: sedikit di bawah angka asli jet harus masih bertambah kencang, sedikit di atasnya melambat
+for(const k in G.JETS){await G.pick(k);const[puncak,laut,kering,panjat]=G.jet.asli,tinggi=puncak>3?24e3:11500,jauh=()=>-9e3;
+ const pos=(h,M)=>{G.spawn(2);const P=G.geo(G.J.p),c=Cesium.Cartesian3.fromRadians(P.longitude,P.latitude,h);G.J.p=[c.x,c.y,c.z];G.J.v=G.J.f.map(x=>x*M*Math.max(295,340-h*.0041));G.J.thr=1;G.J.h=h;if(G.jet.lipat)G.J.sweep=Math.max(0,Math.min(1,(M-.6)/.4))};
+ const datar=(h,ab)=>j=>({thr:1,ab,pitch:Math.max(-1,Math.min(1,(h-j.h)*.004+j.sink*.03))});
+ const tambah=(h,M,ab,tunggu=6,lama=3)=>{pos(h,M);run(tunggu,datar(h,ab),jauh);const E=()=>G.J.h+G.J.V**2/19.62,e=E(),t=G.J.t;run(lama,datar(h,ab),jauh);return(E()-e)/(G.J.t-t)};
+ for(const[n,h,M,ab]of[['puncak',tinggi,puncak,1],['dekat laut',300,laut,1],['tanpa afterburner',11500,kering||.95,0]])if(M){const a=tambah(h,M*.93,ab),b=tambah(h,M*1.07,ab);ok(k+' asli, '+n+' Mach '+M,a>0&&b<0,a.toFixed(1)+' '+b.toFixed(1))}
+ if(panjat){const c=tambah(300,.84,1,.5,.5);ok(k+' asli, panjat '+panjat,Math.abs(c/panjat-1)<.1,c.toFixed(0))}
+ let g=0;for(const v of[200,260,400,650]){pos(v>600?15e3:3000,1);G.J.v=G.J.f.map(x=>x*v);run(2,j=>{g=Math.max(g,j.g);return{pitch:1,ab:1}},jauh)}ok(k+' G paling besar '+G.jet.gm,g<G.jet.gm*1.1,g.toFixed(1))}
+ok('tabel data asli di menu dan bantuan',[...document.querySelectorAll('.asli')].length==2&&[...document.querySelectorAll('.asli')].every(t=>t.rows.length==1+Object.keys(G.JETS).length&&t.textContent.includes('2,25')),'');
 // kokpit: cuma tampil di kamera kokpit, bagian yang benar per pesawat, dan layarnya terisi
 {const K=G.kokpit,tampil=()=>Object.keys(K.n).filter(k=>K.n[k].show).sort().join(),frame=()=>G.W.render();
 for(const k in G.JETS){await G.pick(k);const f=G.JETS[k].file,sisi=['F-22','F-16','F-35'].includes(k);G.fly(2);G.view=0;frame();const luar=K.m.show;G.view=1;K.kv.width=K.kv.width;await new Promise(r=>setTimeout(r,60));frame();

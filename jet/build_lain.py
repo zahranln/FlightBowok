@@ -5,6 +5,7 @@ from scipy.ndimage import gaussian_filter as blur,distance_transform_edt as edt
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components as cc
 from load import load
+from sirip import potong
 # node: nomor node di koleksi. stab: batas x sirip belakang kanan (F-35: menyatu dengan badan, dipotong di cut()).
 # eng: x, y, z ujung nosel dan jari-jarinya. noz: mulai z berapa dicat logam. cat: warna dasar dan warna bercak
 JETS={
@@ -111,4 +112,4 @@ def build(name,node,stab,eng,noz,cat):
     c=F['canopy'][0].reshape(-1,3) # angka untuk JETS di game.html: hg = tinggi titik berat, eye = mata pilot
     print(name,f'{len(bin)/1e6:.1f} MB','hg',round(-low,2),'eye',[round(float(c[:,2].min()*.35+c[:,2].max()*.65),2),round(float(c[:,1].max()-.28),2)],'sirip',{k:v.round(2).tolist() for k,v in piv.items()})
 if __name__=='__main__':
-    for k,v in JETS.items():build(k,**v)
+    for k,v in JETS.items():build(k,**v);potong(k)

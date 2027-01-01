@@ -3,6 +3,7 @@
 import os,sys,json,struct,io,glob,numpy as np
 from PIL import Image
 from build_lain import pieces,flame,MATS
+from sirip import potong
 HERE=os.path.dirname(os.path.abspath(__file__));BOH=lambda p:np.stack([-p[...,2],p[...,1],p[...,0]],-1)*18.92/189.95 # skala sama dengan koleksi bohmerang
 near=lambda c,x0,x1,z0,z1:x0<abs(c[0])<x1 and z0<c[2]<z1
 def roda_f15(a,b):c=(a+b)/2;return a[1]<1.72 and (near(c,.68,1.6,-.8,.55) and b[1]<1.83 or near(c,-1,.3,4.2,7.25) and b[1]<2.37)
@@ -78,4 +79,4 @@ def build(name,**J):
     open(os.path.join(HERE,'..','src',name+'.glb'),'wb').write(struct.pack('<4sII',b'glTF',2,28+len(j)+len(bin))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(bin),b'BIN\0')+bin)
     print(name,f'{len(bin)/1e6:.1f} MB','hg',round(float(-low),2),'oz',round(float(oz),2),'roda depan',round(float(dep),2),{k:sum(len(v[0]) for v in d.values()) for k,d in P.items()})
 if __name__=='__main__':
-    for k in sys.argv[1:] or JETS:build(k,**JETS[k])
+    for k in sys.argv[1:] or JETS:build(k,**JETS[k]);potong(k)

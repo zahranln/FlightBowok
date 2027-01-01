@@ -51,6 +51,17 @@ const besar=new Set();for(const k in G.JETS){await G.pick(k);const b0=besar.size
  const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok(k+' mendarat',!w&&G.J.ground&&G.J.V<1&&q.s<G.RL,(w||'')+' '+q.s.toFixed(0)+' m')}
 // SR-71: cuma ada kalau src/sr71.glb ada. Di 24 km harus jauh lebih kencang daripada suara
 if(G.JETS['SR-71']){await G.pick('SR-71');G.spawn(2);const P=G.geo(G.J.p),c=Cesium.Cartesian3.fromRadians(P.longitude,P.latitude,24e3);G.J.p=[c.x,c.y,c.z];G.J.v=G.J.f.map(x=>x*700);w=run(200,{ab:1},()=>0);ok('SR-71 di 24 km',!w&&G.J.mach>2.5&&G.J.mach<3.6,'Mach '+G.J.mach.toFixed(2)+' h '+G.J.h.toFixed(0))}
+// flap, aileron, kemudi ekor tegak: [2] kolom ketiga baris pertama dst; yang dicek arah gerak ujung belakangnya dibanding posisi diam
+const sudut=(n,o)=>{const a=n.matrix,b=n.originalMatrix;return Math.asin(Math.max(-1,Math.min(1,-(a[8]*b[4]+a[9]*b[5]+a[10]*b[6]))))*o}; // positif = ujung belakang naik / ke kanan
+for(const k in G.JETS){
+  await G.pick(k);const n=q=>G.model.getNode(q),ada=q=>!!n(q),tunggu=()=>new Promise(r=>setTimeout(r,250)),J=G.J;let c=[],k2=G.K;
+  G.spawn(2);G.J.gearPos=0;G.J.r=2;G.J.y=.2;G.J.q=0;G.pose(0);
+  const al=ada('ailL')?['ailL','ailR']:['stabL','stabR'];c.push(sudut(n(al[0]),1)<-.1&&sudut(n(al[1]),1)>.1);
+  for(const q of['rud','rudL','rudR'])if(ada(q))c.push(sudut(n(q),1)<-.2);c.push(ada('rud')||ada('rudL')&&ada('rudR'));
+  G.J.r=0;G.J.gearPos=1;G.J.sweep=0;G.pose(0);for(const q of['flapL','flapR',...(ada('flapL')?[]:['ailL','ailR'])])if(ada(q))c.push(sudut(n(q),1)<-.2);
+  c.push(k=='SR-71'?ada('elevL')&&ada('elevR'):ada('flapL')||ada('ailL'));
+  ok(k+': sirip sayap dan ekor tegak bergerak ke arah yang benar',c.every(Boolean),JSON.stringify(c));
+}
 // sayap F-14
 await G.pick('F-14');G.spawn(2);const s0=G.J.sweep,wl=G.model.getNode('wingL'),wr=G.model.getNode('wingR');run(60,{ab:1},gr);ok('F-14 kencang: sayap melipat sendiri',s0<.3&&G.J.sweep>.95,s0.toFixed(2)+' -> '+G.J.sweep.toFixed(2));
 await new Promise(r=>setTimeout(r,300));ok('sayap F-14 di layar: dua-duanya ke belakang',wl.matrix[2]<-.7&&wr.matrix[2]>.7,wl.matrix[2].toFixed(2)+' '+wr.matrix[2].toFixed(2));

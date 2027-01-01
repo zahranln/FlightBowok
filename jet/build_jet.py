@@ -5,6 +5,7 @@ from scipy.ndimage import gaussian_filter as blur,distance_transform_edt as edt
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components as cc
 from load import load
+from sirip import potong
 d=load();OZ=1.8
 F={}
 for k,(P,N,U,I) in d.items():
@@ -107,3 +108,4 @@ g={'asset':{'version':'2.0','copyright':'F-22 oleh bohmerang, CC BY 4.0, dipisah
 j=json.dumps(g).encode();j+=b' '*(-len(j)%4)
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','jet.glb'),'wb').write(struct.pack('<4sII',b'glTF',2,28+len(j)+len(bin))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(bin),b'BIN\0')+bin)
 print(len(bin)/1e6,'MB nozzle faces',noz.sum())
+potong('jet')

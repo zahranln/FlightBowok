@@ -42,7 +42,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
   <div id="places"></div>
   <h2>Kontrol</h2>
   <dl>
-    <dt>S / W</dt><dd>hidung naik / turun</dd>
+    <dt>W / S</dt><dd>hidung naik / turun</dd>
     <dt>A / D</dt><dd>miring kiri / kanan</dd>
     <dt>Q / E</dt><dd>belok ekor, dan setir di landasan</dd>
     <dt>X / Z</dt><dd>gas tambah / kurang</dd>
@@ -54,7 +54,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
     <dt>M / V</dt><dd>suara / mutu gambar</dd>
   </dl>
   <h2>Lepas landas</h2>
-  <p>Tahan Spasi, tunggu 260 km/j, tahan S sebentar, lalu tekan G.</p>
+  <p>Tahan Spasi, tunggu 260 km/j, tahan W sebentar, lalu tekan G.</p>
   <h2>Mendarat</h2>
   <p>Roda turun, 260 sampai 300 km/j, hidung sedikit naik, turun pelan. Sesudah menyentuh tanah, tahan Z dan B.</p>
 </section>
@@ -299,7 +299,7 @@ function hud(){
   if(!j.ground){if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';else if(j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';
     else if(j.touch==null&&place==0&&j.gear&&j.agl>15)m='Tekan G untuk melipat roda'}
   else if(j.touch!=null)m=j.V<1?`Mendarat mulus. Sentuhan ${j.touch.toFixed(1)} m/s.`:'Rem: tahan Z dan B';
-  else if(j.V<1&&j.thr<.05)m='Tahan Spasi untuk lepas landas';else if(j.V>70)m='Tarik S pelan';
+  else if(j.V<1&&j.thr<.05)m='Tahan Spasi untuk lepas landas';else if(j.V>70)m='Tahan W pelan';
   if($('msg').textContent!=m)$('msg').textContent=m;
 }
 
@@ -331,7 +331,7 @@ addEventListener('keydown',e=>{
   if(k=='KeyR')fly(place);if(k=='KeyC')view=(view+1)%3;if(k=='KeyG'&&!J.ground)J.gear=1-J.gear;
 });
 addEventListener('keyup',e=>K.delete(e.code));addEventListener('blur',()=>K.clear());
-const input=()=>({pitch:key('KeyS','ArrowDown')-key('KeyW','ArrowUp'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB')});
+const input=()=>({pitch:key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB')});
 function sim(t){const c=input();const n=Math.ceil(t/.01);J.gh=groundAt(J.p,J.gh);for(let i=0;i<n;i++){const w=step(J,c,t/n,J.gh);if(w){crash(w);return}}}
 // mutu: nama, skala resolusi, kasar peta, msaa, fxaa, ukuran bayangan (0 = mati)
 const QUAL=[['Tinggi',1,2,4,false,2048],['Sedang',1,2.7,1,true,1024],['Ringan',.8,4,1,true,0],['Kentang',.6,6,1,false,0]];

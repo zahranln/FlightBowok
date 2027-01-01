@@ -29,4 +29,16 @@ for(const[k,arah,s]of[['KeyW','naik',1],['ArrowUp','naik',1],['KeyS','naik',-1],
 // layar memuat: fisika diam dulu, lalu jalan sendiri (paling lama 10 detik). M: uji tanpa suara
 dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));G.fly(2);await new Promise(r=>setTimeout(r,200));ok('memuat dulu, jet diam',G.mode=='load'&&G.J.t==0,G.mode);
 for(const t=Date.now();G.mode=='load'&&Date.now()-t<13e3;)await new Promise(r=>setTimeout(r,100));ok('sesudah memuat langsung terbang',G.mode=='fly',G.mode);
+// controller Xbox tiruan. sumbu: stik kiri x,y, stik kanan x,y; tombol 0-16
+const gp={mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))},asli=navigator.getGamepads,atur=(ax,...t)=>{gp.axes=ax;gp.buttons.forEach((b,i)=>b.value=t.includes(i)?1:0)};
+const O=[0,0,0,0],tekan=i=>{atur(O,i);G.pad(.01);atur(O);G.pad(.01)},tes=(ax,t,s=.3)=>{G.spawn(2);atur(ax,...t);G.pad(.01);G.sim(s);atur(O);G.pad(.01)};
+const nx=(v,w)=>G.J[v].reduce((t,c,i)=>t+c*w[i],0),ar=G.enu(106.8272,-6.215);navigator.getGamepads=()=>[null,gp];
+tes([0,-1,0,0],[]);ok('stik kiri atas: hidung naik',nx('f',ar.u)>.02,nx('f',ar.u).toFixed(2));tes([0,1,0,0],[]);ok('stik kiri bawah: hidung turun',nx('f',ar.u)<-.02,nx('f',ar.u).toFixed(2));
+tes([1,0,0,0],[]);const penuh=nx('u',ar.e);ok('stik kiri kanan: miring kanan',penuh>.1,penuh.toFixed(2));tes([.4,0,0,0],[]);ok('stik sedikit: miring sedikit',nx('u',ar.e)>.01&&nx('u',ar.e)<penuh/4,nx('u',ar.e).toFixed(2));
+tes([.1,-.1,0,0],[]);ok('stik melenceng sedikit diabaikan',Math.abs(nx('u',ar.e))<.001,'');
+tes(O,[5],1);ok('RB ke kanan',nx('f',ar.e)>.02,'');tes(O,[7],.5);ok('RT tambah gas',G.J.thr>.6,G.J.thr.toFixed(2));tes(O,[6],.5);ok('LT kurangi gas',G.J.thr<.3,G.J.thr.toFixed(2));tes(O,[0],1);ok('A afterburner',G.J.ab>.8,G.J.ab.toFixed(2));
+G.J.gear=0;tekan(2);ok('X roda',G.J.gear==1,'');const v0=G.view;tekan(3);ok('Y kamera',G.view==(v0+1)%3,'');G.view=0;
+tekan(9);ok('Menu ke menu',G.mode=='menu','');document.activeElement.blur();tekan(0);ok('A pertama memilih, belum mulai',G.mode=='menu'&&document.activeElement.dataset.i==0,'');
+tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i==3,document.activeElement.dataset.i);tekan(12);tekan(0);ok('A memulai tempat terpilih',G.mode=='load',G.mode);
+navigator.getGamepads=()=>[null];G.pad(.01);G.spawn(2);G.sim(.3);ok('controller dicabut: kemudi netral',Math.abs(nx('u',ar.e))<.001,'');navigator.getGamepads=asli;
 return R})()

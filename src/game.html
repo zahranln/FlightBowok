@@ -93,15 +93,32 @@ function runway(lon,lat){ // jarak ke garis tengah dan posisi sepanjang landasan
 // ---------- medan: ubin Terrarium (AWS Open Data)
 const N=33,scheme=new C.WebMercatorTilingScheme(),cv=document.createElement('canvas');cv.width=cv.height=256;
 const cx=cv.getContext('2d',{willReadFrequently:true});
+// Server medan lambat dan Chrome cuma membuka 6 koneksi ke sana, sedangkan peta baru tampil sesudah medannya ada.
+// Ubin peta cuma butuh 33x33 titik, jadi satu gambar 256 piksel dari 1-3 tingkat di atasnya dibagi ke banyak ubin.
+const up=z=>z<2?0:(z-2)%3+1,pics=new Map(); // gambar yang dipakai cuma tingkat 0, 1, 4, 7, 10, 13
+function picture(x,y,z){
+  const k=`${z}/${x}/${y}`,p=pics.get(k)??(async()=>{
+    const get=()=>fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${k}.png`),r=await get().catch(get); // putus sekali, coba lagi
+    if(!r.ok)throw Error('medan '+r.status);
+    const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'});cx.drawImage(b,0,0);
+    const d=cx.getImageData(0,0,256,256).data,o=new Float32Array(65536);
+    for(let i=0;i<65536;i++)o[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;
+    return o;
+  })();
+  pics.delete(k);pics.set(k,p);p.catch(()=>pics.delete(k)); // yang gagal boleh dicoba lagi
+  if(pics.size>100)pics.delete(pics.keys().next().value); // 100 gambar = 26 MB
+  return p;
+}
+function preload(lon,lat){ // minta semua tingkat sekaligus, tidak menunggu giliran satu-satu
+  for(const z of[0,1,4,7,10,13]){const t=scheme.positionToTileXY(C.Cartographic.fromDegrees(lon,lat),z);picture(t.x,t.y,z)}
+}
 async function heights(x,y,z){
-  const r=await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`);
-  if(!r.ok)throw Error('medan '+r.status);
-  const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'});cx.drawImage(b,0,0);
-  const d=cx.getImageData(0,0,256,256).data,o=new Float32Array(N*N),q=scheme.tileXYToRectangle(x,y,z);
+  const s=up(z),w=256>>s,ox=x%(1<<s)*w,oy=y%(1<<s)*w,d=await picture(x>>s,y>>s,z-s),o=new Float32Array(N*N),q=scheme.tileXYToRectangle(x,y,z);
   const near=z>8&&C.Rectangle.contains(new C.Rectangle(q.west-.01,q.south-.01,q.east+.01,q.north+.01),C.Cartographic.fromDegrees(...RA));
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){
-    const k=(Math.round(j/(N-1)*255)*256+Math.round(i/(N-1)*255))*4;
-    let h=Math.max(0,d[k]*256+d[k+1]+d[k+2]/256-32768);
+    // rata-rata 4 piksel terdekat; di tepi gambar diteruskan lurus supaya nyambung dengan gambar sebelahnya
+    const u=ox+i/(N-1)*w-.5,v=oy+j/(N-1)*w-.5,a=clamp(Math.floor(u),0,254),b=clamp(Math.floor(v),0,254),k=b*256+a,l=p=>d[p]+(d[p+1]-d[p])*(u-a);
+    let h=Math.max(0,l(k)+(l(k+256)-l(k))*(v-b));
     if(near){const lon=C.Math.toDegrees(q.west+(q.east-q.west)*i/(N-1)),lat=C.Math.toDegrees(q.north+(q.south-q.north)*j/(N-1));
       const t=clamp((runway(lon,lat).d-250)/500,0,1);h=RH+(h-RH)*t}
     o[j*N+i]=h;
@@ -135,6 +152,7 @@ function spawn(i){
   place=i;let[, ,lon,lat,h,hd]=PLACES[i],v=230,gear=0,thr=.45;hd*=rad;
   if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+HG;hd=RHDG;v=0;gear=1;thr=0}
   if(i==1){lon=RA[0]-Math.sin(RHDG)*1e4/KX;lat=RA[1]-Math.cos(RHDG)*1e4/KY;h=RH+560;hd=RHDG;v=90;gear=1;thr=.35}
+  preload(lon,lat);
   const{e,n,u}=enu(lon,lat),f=add(mul(e,Math.sin(hd)),n,Math.cos(hd));
   J={p:ecef(lon,lat,h),v:mul(f,v),f,u,q:0,r:0,y:0,thr,ab:0,gear,gearPos:gear,ground:i==0,g:1,a:0,V:v,gh:RH,sink:0,t:0,h,agl:h-RH,mach:0};
   // 9 pagi waktu setempat, supaya terangnya selalu pas

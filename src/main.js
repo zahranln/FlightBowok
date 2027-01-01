@@ -10,7 +10,7 @@ app.whenReady().then(()=>{
   });
   const cek=process.argv.includes('--uji'); // uji: tanpa jendela dan tanpa suara, jangan mengganggu yang punya PC
   // autoplayPolicy: mulai dari controller tidak dihitung klik, tanpa ini suaranya bisu
-  const w=new BrowserWindow({show:!cek,webPreferences:{autoplayPolicy:'no-user-gesture-required',...cek&&{offscreen:true,backgroundThrottling:false}},width:1280,height:800,backgroundColor:'#0b1216',title:'Raptor 1:1',icon:__dirname+'/icon.png'});
+  const w=new BrowserWindow({show:!cek,webPreferences:{autoplayPolicy:'no-user-gesture-required',...cek&&{offscreen:true,backgroundThrottling:false}},width:1280,height:800,backgroundColor:'#0b1216',title:'FlightBowok',icon:__dirname+'/icon.png'});
   if(cek)w.webContents.setAudioMuted(true);else w.maximize();
   w.loadFile('index.html');
   w.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))shell.openExternal(url);return{action:'deny'}});

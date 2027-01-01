@@ -49,9 +49,12 @@ const besar=new Set();for(const k in G.JETS){await G.pick(k);const b0=besar.size
  const U=G.enu(...G.RA).u,vt=76*Math.max(1,Math.sqrt(G.jet.m/G.jet.A/346));G.spawn(1);w=run(240,j=>{const P=G.geo(j.p),q=G.runway(P.longitude*57.29578,P.latitude*57.29578);
   if(j.ground)return{brake:1,thr:-1};const want=28+Math.max(0,(250-q.s))*.055,tv=j.agl<14?1.4:4.4+(j.h-want)*.12,e2=(j.sink-tv)*.05;return{pitch:Math.max(-1,Math.min(1,e2*1.2)),thr:Math.max(-1,Math.min(1,(vt-j.V)*.3))}},gr,j=>j.ground&&j.V<.5);
  const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok(k+' mendarat',!w&&G.J.ground&&G.J.V<1&&q.s<G.RL,(w||'')+' '+q.s.toFixed(0)+' m')}
+// SR-71: cuma ada kalau src/sr71.glb ada. Di 24 km harus jauh lebih kencang daripada suara
+if(G.JETS['SR-71']){await G.pick('SR-71');G.spawn(2);const P=G.geo(G.J.p),c=Cesium.Cartesian3.fromRadians(P.longitude,P.latitude,24e3);G.J.p=[c.x,c.y,c.z];G.J.v=G.J.f.map(x=>x*700);w=run(200,{ab:1},()=>0);ok('SR-71 di 24 km',!w&&G.J.mach>2.5&&G.J.mach<3.6,'Mach '+G.J.mach.toFixed(2)+' h '+G.J.h.toFixed(0))}
 // sayap F-14
 await G.pick('F-14');G.spawn(2);const s0=G.J.sweep,wl=G.model.getNode('wingL'),wr=G.model.getNode('wingR');run(60,{ab:1},gr);ok('F-14 kencang: sayap melipat sendiri',s0<.3&&G.J.sweep>.95,s0.toFixed(2)+' -> '+G.J.sweep.toFixed(2));
 await new Promise(r=>setTimeout(r,300));ok('sayap F-14 di layar: dua-duanya ke belakang',wl.matrix[2]<-.7&&wr.matrix[2]>.7,wl.matrix[2].toFixed(2)+' '+wr.matrix[2].toFixed(2));
 G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(11);run(6,{},gr);ok('tekan stik kanan: sayap dilipat',G.J.wing==1&&G.J.sweep>.99,'');G.K.clear();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));run(6,{},gr);ok('F: sayap dibuka',G.J.wing==2&&G.J.sweep<.01,'');
-await G.pick('F-35');G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(9);tekan(5);await new Promise(r=>setTimeout(r,500));ok('RB di menu ganti pesawat',G.jet==G.JETS['F-22'],'');navigator.getGamepads=asli;
+await G.pick(Object.keys(G.JETS).at(-1));G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(9);tekan(5);await new Promise(r=>setTimeout(r,500));ok('RB di menu ganti pesawat',G.jet==G.JETS['F-22'],'');navigator.getGamepads=asli;
+for(const k in G.JETS){await G.pick(k);ok('kredit '+k,document.getElementById('oleh').textContent==(G.JETS[k].oleh?.[0]??'bohmerang')&&document.getElementById('lisensi').href.startsWith('https://'),document.getElementById('lisensi').textContent)}
 return R})()

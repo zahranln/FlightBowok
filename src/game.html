@@ -20,7 +20,7 @@ p{margin:0 0 10px}
 button{font:inherit;color:var(--ink);background:#22313a;border:0;border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;text-align:left}
 button:hover{background:#31454f}button:focus-visible,.pad button:focus{outline:3px solid var(--hot);outline-offset:2px}
 button:disabled{opacity:.45;cursor:wait}
-#places{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jets{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:14px}#jets button{padding:8px 2px;text-align:center}#jets [aria-pressed=true]{background:var(--hud);color:#04140c}
+#places{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}#jets button{padding:8px 2px;text-align:center}#jets [aria-pressed=true]{background:var(--hud);color:#04140c}
 #places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
 #places button:first-child{grid-column:1/-1;background:var(--hot);color:#1a0b02}#places button:first-child span{color:#3b1a05}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-weight:600;color:var(--hud)}dd{margin:0}
@@ -35,7 +35,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
 <canvas id="hud"></canvas>
 <div id="msg" role="status"></div>
 <div id="wait" role="status" hidden><span id="where"></span><small>Esc atau tombol Menu: kembali ke menu</small></div>
-<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). Pesawat: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
+<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). Pesawat: <a id="oleh" href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a id="lisensi" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, diubah.</span><div id="cz"></div></div>
 <section id="menu">
   <h1>Raptor 1:1</h1>
   <p id="load">Menyiapkan bumi dan pesawat...</p>
@@ -168,14 +168,22 @@ const PLACES=[
 // ---------- pesawat. hg: tinggi titik berat dari tanah saat roda turun (m), eye: mata pilot (depan, atas), keduanya dari build_lain.py
 // A: luas sayap termasuk badan yang ikut mengangkat (m2), m: massa (kg), dry/ab: dorongan tanpa afterburner dan tambahannya (N). Semua angka kira-kira
 // lipat: sudut lipat sayap paling jauh, cuma F-14
+// cd: pengali hambatan, naik: seberapa cepat tenaga turun di udara tipis, gm: G paling besar, rr: pengali laju miring, jauh: pengali jarak kamera
+// oleh: pembuat, halaman, lisensi, alamat lisensi. Yang tidak punya: koleksi bohmerang, CC BY 4.0
+const SF='https://sketchfab.com/3d-models/',CCL='https://creativecommons.org/licenses/',BY='CC BY 4.0',BYU=CCL+'by/4.0/',NC='CC BY-NC-SA 4.0',NCU=CCL+'by-nc-sa/4.0/';
 const JETS={
  'F-22':{file:'jet',hg:2.04,eye:[7.75,1.13],A:78,m:27000,dry:232e3,ab:90e3},
  'F-14':{file:'f14',hg:2.72,eye:[7.61,1.14],A:80,m:27000,dry:148e3,ab:120e3,lipat:48*rad},
- 'F-15':{file:'f15',hg:2.4,eye:[7.15,1.36],A:57,m:19000,dry:130e3,ab:81e3},
+ 'F-15':{file:'f15',hg:2.39,eye:[7.1,1.2],A:60,m:24000,dry:158e3,ab:101e3,oleh:['Muhamad Mirza Arrafi',SF+'mcdonnell-douglas-f-15-eagle-fighter-jet-703a300c4e0546429a9f9038b3344a5d',BY,BYU]},
  'F-16':{file:'f16',hg:1.88,eye:[5.25,.91],A:30,m:12000,dry:76e3,ab:51e3},
  'F-18':{file:'f18',hg:2.42,eye:[6.22,1.16],A:50,m:20000,dry:116e3,ab:80e3},
  'F-35':{file:'f35',hg:2.55,eye:[6.76,.82],A:46,m:19500,dry:125e3,ab:66e3},
+ 'MiG-29':{file:'mig29',hg:1.86,eye:[5.9,1.1],A:45,m:15000,dry:100e3,ab:63e3,oleh:['bohmerang',SF+'mig-29-fighter-jet-free-0a21787096244220b246ec8747e7b09c',NC,NCU]},
+ 'Su-57':{file:'su57',hg:2.41,eye:[8.9,1.08],A:80,m:25000,dry:186e3,ab:108e3,oleh:['bohmerang',SF+'sukhoi-su-57-felon-fighter-jet-free-59995d6f34ba4bb7990195be3a745fc5',NC,NCU]},
+ // Lisensi SR-71 melarang filenya disebar, jadi src/sr71.glb cuma ada di PC pemilik. Tanpa file itu tombolnya hilang
+ 'SR-71':{file:'sr71',hg:3.03,eye:[17.3,-.1],A:167,m:45000,dry:222e3,ab:80e3,cd:.35,naik:.35,gm:3,rr:.4,jauh:1.7,oleh:['helijah',SF+'lockheed-sr-71-blackbird-1850c7bb7ac54902bd9868381ff8b652','Sketchfab Standard','https://sketchfab.com/licenses']},
 };
+for(const k in JETS)if(!$(JETS[k].file))delete JETS[k];
 let jet=JETS['F-22'],J=null,place=0,since=0,calm=0,mode='menu',view=0,model=null,muted=false;
 // sayap F-14: 0 terbuka, 1 terlipat penuh. Otomatis melipat antara Mach 0,6 dan 1. J.wing: 0 otomatis, 1 dilipat, 2 dibuka
 const autoSweep=m=>clamp((m-.6)/.4,0,1);
@@ -198,18 +206,18 @@ function step(j,c,dt,ground){
   const P=geo(j.p),h=P.height,{u:U}=enu(P.longitude/rad,P.latitude/rad),rho=1.225*Math.exp(-h/8600),V=len(j.v),mach=V/Math.max(295,340-h*.0041);
   const L=cross(j.u,j.f); // kiri
   const vf=dot(j.v,j.f),vu=dot(j.v,j.u),vl=dot(j.v,L);
-  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.atan2(vl,Math.max(1,vf)):0,Q=.5*rho*V*V,{A,m,hg:HG}=jet;
+  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.atan2(vl,Math.max(1,vf)):0,Q=.5*rho*V*V,{A,m,hg:HG,cd=1,naik=.7,gm=8,rr=1}=jet;
   const flap=j.gearPos*.35,as=.45;
   if(jet.lipat)j.sweep+=clamp([autoSweep(mach),1,0][j.wing]-j.sweep,-dt*.2,dt*.2); // 5 detik dari terbuka sampai terlipat
   let CL=(a>=0?Math.min(a,as):Math.max(a,-as))*3.7+flap;if(Math.abs(a)>as)CL*=Math.max(.35,1-(Math.abs(a)-as)*1.4);CL*=1-.35*j.sweep; // terlipat: daya angkat kurang, hambatan dekat kecepatan suara juga kurang
-  const wave=.03*(1-.35*j.sweep)*clamp((mach-.9)/.2,0,1),CD=.019+.115*CL*CL+wave+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as):0);
+  const wave=.03*(1-.35*j.sweep)*clamp((mach-.9)/.2,0,1),CD=.019*cd+.115*CL*CL+wave*cd+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as):0);
   const vd=V>.5?mul(j.v,1/V):j.f,ld=norm(cross(vd,L));
   j.thr=clamp(j.thr+c.thr*.45*dt,0,1);j.ab+=((c.ab&&j.thr>.5?1:0)-j.ab)*Math.min(1,dt*3);if(c.ab)j.thr=Math.min(1,j.thr+dt*.8);
-  const thrust=(j.thr*jet.dry+j.ab*jet.ab)*Math.pow(rho/1.225,.7);
+  const thrust=(j.thr*jet.dry+j.ab*jet.ab)*Math.pow(rho/1.225,naik);
   let F=mul(j.f,thrust);F=add(F,vd,-Q*A*CD);F=add(F,ld,Q*A*CL);F=add(F,L,-Q*A*1.1*b);
   j.g=dot(F,j.u)/(m*9.81);F=add(F,U,-m*9.81);
   // putaran
-  const au=clamp(Q/4500,0,1),gmax=Math.max(.12,Math.min(1.05,8*9.81/Math.max(V,40)));
+  const au=clamp(Q/4500,0,1),gmax=Math.max(.12,Math.min(1.05,gm*9.81/Math.max(V,40)));
   let q=c.pitch*(c.pitch>0?gmax:gmax*.45)*au;
   if(q>0)q*=clamp((.5-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
   if(!j.ground){q-=Math.max(0,a-.42)*2.5;if(V<65)q-=(65-V)*.012*Math.max(0,dot(j.f,U)+.3)}
@@ -217,7 +225,7 @@ function step(j,c,dt,ground){
   const gam=V>5?Math.asin(clamp(dot(j.v,U)/V,-1,1)):0,up=dot(j.u,U);
   if(c.pitch||j.ground||Math.abs(j.q)>.12||j.hold==null)j.hold=gam;
   else if(up>.25&&a<.3)q+=clamp((j.hold-gam)*1.1,-.12,.12)*au;
-  const r=c.roll*3.4*au,y=c.yaw*.28*au+b*1.6*au;
+  const r=c.roll*3.4*rr*au,y=c.yaw*.28*au+b*1.6*au;
   j.q+=(q-j.q)*Math.min(1,dt*6);j.r+=(r-j.r)*Math.min(1,dt*7);j.y+=(y-j.y)*Math.min(1,dt*5);
   if(!j.ground){
     let f=rot(j.f,L,-j.q*dt),u=rot(j.u,L,-j.q*dt);u=rot(u,f,j.r*dt);f=rot(f,u,j.y*dt);
@@ -270,7 +278,7 @@ function camera(dt,now){
   if(view==1&&mode!='menu'){f=j.f;u=j.u;f=rot(f,u,yaw);f=rot(f,cross(u,f),pitch);u=norm(add(j.u,f,-dot(j.u,f)));pos=add(add(j.p,j.f,jet.eye[0]),j.u,jet.eye[1])}
   else{
     f=rot(f,u,yaw);const l=cross(u,f);f=rot(f,l,pitch);u=cross(f,l);
-    const far=(view==2?46:21)*zoom*(1+j.ab*.12);
+    const far=(view==2?46:21)*(jet.jauh??1)*zoom*(1+j.ab*.12);
     pos=add(add(j.p,f,-far),u,far*.2);
     const g=geo(pos),gh=groundAt(pos,j.gh);if(g.height<gh+1.2)pos=add(pos,U,gh+1.2-g.height);
     f=norm(add(add(j.p,u,far*.075),pos,-1));u=norm(add(u,f,-dot(u,f)));
@@ -290,8 +298,8 @@ function pose(now){
   const yaw=a=>C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationY(a));if(jet.lipat){el('wingL',yaw(j.sweep*jet.lipat));el('wingR',yaw(-j.sweep*jet.lipat))}
   const fl=j.ab*(.85+.15*Math.sin(now*.05)+.1*Math.random());
   for(const k of['flameL','flameR'])if(nodes[k]){nodes[k].show=j.ab>.04;el(k,C.Matrix4.fromScale(new C.Cartesian3(.7+.3*j.ab,.7+.3*j.ab,Math.max(.05,fl))))}
-  nodes.gearDown.show=j.gearPos>.5;nodes.gearUp.show=j.gearPos<=.5;
-  const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass','body'])nodes[k].show=!ck;
+  nodes.gearDown.show=j.gearPos>.5;if(nodes.gearUp)nodes.gearUp.show=j.gearPos<=.5;
+  const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass','body'])if(nodes[k])nodes[k].show=!ck;
   S.shadowMap.enabled=QUAL[qual][5]>0&&j.agl<60&&!ck;
 }
 
@@ -410,9 +418,9 @@ window.game={pad,pick,JETS,get jet(){return jet},get model(){return model},get v
 // tiap model dimuat waktu pertama dipilih, lalu disimpan
 const cache={};
 function getModel(k){return cache[k]??=(async()=>{
-  const b=Uint8Array.from(atob($(JETS[k].file).textContent.trim()),c=>c.charCodeAt(0));
+  const t=$(JETS[k].file).textContent.trim(),b=t?Uint8Array.from(atob(t),c=>c.charCodeAt(0)):new Uint8Array(await(await fetch(`medan://pc/${JETS[k].file}.glb`)).arrayBuffer());
   // basePath harus beda tiap pesawat: itu kunci simpanan Cesium, kalau sama semua model jadi F-22
-  const m=await C.Model.fromGltfAsync({gltf:b,basePath:k+'/',shadows:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z});
+  const m=await C.Model.fromGltfAsync({gltf:b,basePath:k+'/',incrementallyLoadTextures:false,shadows:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z});
   m.imageBasedLighting.imageBasedLightingFactor=new C.Cartesian2(1.7,1.7);S.primitives.add(m);
   await new Promise((ok,no)=>{m.readyEvent.addEventListener(ok);m.errorEvent.addEventListener(no)});
   m.show=false;
@@ -422,6 +430,7 @@ const lock=x=>document.querySelectorAll('#places button,#jets button').forEach(b
 async function pick(k){ // dari menu saja: pesawat dipasang ulang di tempat mulai karena tinggi rodanya beda
   const f=document.activeElement;lock(true);$('load').textContent=`Menyiapkan ${k}...`;
   try{const{m,n}=await getModel(k);if(model)model.show=false;model=m;nodes=n;m.show=true;jet=JETS[k];spawn(place);
+    const[o,u,l,lu]=jet.oleh??['bohmerang',SF+'free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f',BY,BYU];$('oleh').textContent=o;$('oleh').href=u;$('lisensi').textContent=l;$('lisensi').href=lu;
     for(const b of $('jets').children)b.ariaPressed=b.dataset.k==k;$('load').textContent=`Skala asli. Kamu pakai ${k}. Pilih tempat mulai.`;
   }catch(e){delete cache[k];$('load').textContent=`${k} gagal dimuat: ${e.message}`;console.error(e);if(!model)return}
   lock(false);f?.focus();

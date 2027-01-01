@@ -41,4 +41,13 @@ G.J.gear=0;tekan(2);ok('X roda',G.J.gear==1,'');const v0=G.view;tekan(3);ok('Y k
 tekan(9);ok('Menu ke menu',G.mode=='menu','');document.activeElement.blur();tekan(0);ok('A pertama memilih, belum mulai',G.mode=='menu'&&document.activeElement.dataset.i==0,'');
 tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i==3,document.activeElement.dataset.i);tekan(12);tekan(0);ok('A memulai tempat terpilih',G.mode=='load',G.mode);
 navigator.getGamepads=()=>[null];G.pad(.01);G.spawn(2);G.sim(.3);ok('controller dicabut: kemudi netral',Math.abs(nx('u',ar.e))<.001,'');navigator.getGamepads=asli;
+// pesawat lain: lepas landas, puncak, dan mendarat dengan angka masing-masing
+const besar=new Set();for(const k in G.JETS){await G.pick(k);const b0=besar.size;besar.add(G.model.boundingSphere.radius.toFixed(2));ok(k+' terpasang, bentuknya beda',besar.size>b0&&G.model.show&&G.jet==G.JETS[k]&&document.querySelector('#jets [aria-pressed=true]').dataset.k==k,'');
+ G.spawn(0);w=run(40,j=>({ab:1,pitch:j.V>72&&Math.asin(G.enu(...G.RA).u.reduce((s,v,i)=>s+v*j.f[i],0))<.2?.6:0}),gr,j=>!j.ground&&j.agl>20);const p=G.geo(G.J.p),r=G.runway(p.longitude*57.29578,p.latitude*57.29578);
+ ok(k+' lepas landas',!w&&!G.J.ground&&r.s<2000,r.s.toFixed(0)+' m, '+km().toFixed(0)+' km/j');
+ G.spawn(2);w=run(120,{ab:1},gr);ok(k+' kecepatan puncak',!w&&km()>1100&&km()<2300,km().toFixed(0)+' km/j');
+ const U=G.enu(...G.RA).u,vt=76*Math.max(1,Math.sqrt(G.jet.m/G.jet.A/346));G.spawn(1);w=run(240,j=>{const P=G.geo(j.p),q=G.runway(P.longitude*57.29578,P.latitude*57.29578);
+  if(j.ground)return{brake:1,thr:-1};const want=28+Math.max(0,(250-q.s))*.055,tv=j.agl<14?1.4:4.4+(j.h-want)*.12,e2=(j.sink-tv)*.05;return{pitch:Math.max(-1,Math.min(1,e2*1.2)),thr:Math.max(-1,Math.min(1,(vt-j.V)*.3))}},gr,j=>j.ground&&j.V<.5);
+ const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok(k+' mendarat',!w&&G.J.ground&&G.J.V<1&&q.s<G.RL,(w||'')+' '+q.s.toFixed(0)+' m')}
+G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(9);tekan(5);await new Promise(r=>setTimeout(r,500));ok('RB di menu ganti pesawat',G.jet==G.JETS['F-22'],'');navigator.getGamepads=asli;
 return R})()

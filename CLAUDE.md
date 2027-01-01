@@ -1,11 +1,12 @@
 # FlightBowok
 
-Simulator F-22 di bumi skala 1:1 (CesiumJS + Electron). Bahasa di layar dan komentar: Indonesia santai.
+Simulator jet tempur (F-22, F-14, F-15, F-16, F-18, F-35) di bumi skala 1:1 (CesiumJS + Electron). Bahasa di layar dan komentar: Indonesia santai.
 
 ## Peta file
 - `src/game.html`: seluruh game (HUD, fisika, kamera, medan, suara, menu).
 - `src/main.js`: jendela Electron, minta GPU kencang, mode `--uji`.
 - `src/jet.glb`: model jadi. Jangan diedit tangan, hasil `python jet/build_jet.py` (butuh numpy, scipy, pillow).
+- `src/f14.glb` dst.: lima jet lain, hasil `python jet/build_lain.py`. Angka terbangnya di `JETS` di `game.html`; `hg` dan `eye` disalin dari keluaran skrip itu.
 - `src/medan/`: bentuk tanah Jawa (36 MB PNG), dibaca lewat `medan://` di `src/main.js`. Hasil `node unduh-medan.js`. Tingkatnya harus sama dengan `up()` di `game.html`.
 - `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `Raptor.html`.
 
@@ -17,6 +18,7 @@ Jangan baca `Raptor.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
 ## Yang gampang bikin salah
 - Vektor pesawat di koordinat ECEF: `f` depan, `u` atas, kiri = `cross(u,f)`. Satuan SI.
 - Node di `jet.glb`: body, stabL, stabR, nozzle, canopy, cockpit, glass, gearUp, gearDown, flameL, flameR. Hidung ke +Z, atas +Y.
+- `basePath` di `getModel()` harus beda tiap pesawat. Kalau sama, Cesium menampilkan model pertama terus.
 - Landasan Halim diukur dari foto satelit dan medan di sekitarnya diratakan di `heights()`. `groundAt()` harus memakai tinggi yang sama (`RH`).
 - Blok `location.protocol=='file:'` memperbaiki worker Cesium yang diblokir Chrome. Kalau dihapus, bumi tidak muncul.
 - Ganti versi Cesium: ubah di `package.json` dan tiga alamat CDN di `src/game.html`.

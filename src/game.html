@@ -20,7 +20,7 @@ p{margin:0 0 10px}
 button{font:inherit;color:var(--ink);background:#22313a;border:0;border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;text-align:left}
 button:hover{background:#31454f}button:focus-visible,.pad button:focus{outline:3px solid var(--hot);outline-offset:2px}
 button:disabled{opacity:.45;cursor:wait}
-#places{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#places{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jets{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:14px}#jets button{padding:8px 2px;text-align:center}#jets [aria-pressed=true]{background:var(--hud);color:#04140c}
 #places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
 #places button:first-child{grid-column:1/-1;background:var(--hot);color:#1a0b02}#places button:first-child span{color:#3b1a05}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-weight:600;color:var(--hud)}dd{margin:0}
@@ -35,10 +35,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
 <canvas id="hud"></canvas>
 <div id="msg" role="status"></div>
 <div id="wait" role="status" hidden><span id="where"></span><small>Esc atau tombol Menu: kembali ke menu</small></div>
-<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). F-22: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
+<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). Pesawat: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
 <section id="menu">
   <h1>Raptor 1:1</h1>
   <p id="load">Menyiapkan bumi dan pesawat...</p>
+  <div id="jets" role="group" aria-label="Pilih pesawat"></div>
   <div id="places"></div>
   <h2>Kontrol</h2>
   <dl>
@@ -59,7 +60,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
     <dt>Stik kanan</dt><dd>melihat sekeliling</dd>
     <dt>RT / LT</dt><dd>gas tambah / kurang</dd>
     <dt>A</dt><dd>tahan untuk afterburner, pilih di menu</dd>
-    <dt>LB / RB</dt><dd>belok ekor, dan setir di landasan</dd>
+    <dt>LB / RB</dt><dd>belok ekor, dan setir di landasan. Di menu: ganti pesawat</dd>
     <dt>B / X / Y</dt><dd>rem / roda / ganti kamera</dd>
     <dt>View / Menu</dt><dd>ulang / menu</dd>
   </dl>
@@ -162,11 +163,20 @@ const PLACES=[
  ['Everest','Atap dunia',86.86,27.86,8200,55],
  ['Grand Canyon','Terbang di dalam ngarai',-112.20,36.20,2000,120],
 ];
-const HG=2.04; // HG: tinggi titik berat dari tanah saat roda turun
-let J=null,place=0,since=0,calm=0,mode='menu',view=0,model=null,muted=false;
+// ---------- pesawat. hg: tinggi titik berat dari tanah saat roda turun (m), eye: mata pilot (depan, atas), keduanya dari build_lain.py
+// A: luas sayap termasuk badan yang ikut mengangkat (m2), m: massa (kg), dry/ab: dorongan tanpa afterburner dan tambahannya (N). Semua angka kira-kira
+const JETS={
+ 'F-22':{file:'jet',hg:2.04,eye:[7.75,1.13],A:78,m:27000,dry:232e3,ab:90e3},
+ 'F-14':{file:'f14',hg:2.72,eye:[7.61,1.14],A:80,m:27000,dry:148e3,ab:120e3},
+ 'F-15':{file:'f15',hg:2.4,eye:[7.15,1.36],A:57,m:19000,dry:130e3,ab:81e3},
+ 'F-16':{file:'f16',hg:1.88,eye:[5.25,.91],A:30,m:12000,dry:76e3,ab:51e3},
+ 'F-18':{file:'f18',hg:2.42,eye:[6.22,1.16],A:50,m:20000,dry:116e3,ab:80e3},
+ 'F-35':{file:'f35',hg:2.55,eye:[6.76,.82],A:46,m:19500,dry:125e3,ab:66e3},
+};
+let jet=JETS['F-22'],J=null,place=0,since=0,calm=0,mode='menu',view=0,model=null,muted=false;
 function spawn(i){
   place=i;let[, ,lon,lat,h,hd]=PLACES[i],v=230,gear=0,thr=.45;hd*=rad;
-  if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+HG;hd=RHDG;v=0;gear=1;thr=0}
+  if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+jet.hg;hd=RHDG;v=0;gear=1;thr=0}
   if(i==1){lon=RA[0]-Math.sin(RHDG)*1e4/KX;lat=RA[1]-Math.cos(RHDG)*1e4/KY;h=RH+560;hd=RHDG;v=90;gear=1;thr=.35}
   preload(lon,lat);preload(lon+Math.sin(hd)*8e3/(KY*Math.cos(lat*rad)),lat+Math.cos(hd)*8e3/KY,1); // 8 km di depan hidung
   const{e,n,u}=enu(lon,lat),f=add(mul(e,Math.sin(hd)),n,Math.cos(hd));
@@ -183,13 +193,13 @@ function step(j,c,dt,ground){
   const P=geo(j.p),h=P.height,{u:U}=enu(P.longitude/rad,P.latitude/rad),rho=1.225*Math.exp(-h/8600),V=len(j.v),mach=V/Math.max(295,340-h*.0041);
   const L=cross(j.u,j.f); // kiri
   const vf=dot(j.v,j.f),vu=dot(j.v,j.u),vl=dot(j.v,L);
-  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.atan2(vl,Math.max(1,vf)):0,Q=.5*rho*V*V,A=78,m=27000;
+  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.atan2(vl,Math.max(1,vf)):0,Q=.5*rho*V*V,{A,m,hg:HG}=jet;
   const flap=j.gearPos*.35,as=.45;
   let CL=(a>=0?Math.min(a,as):Math.max(a,-as))*3.7+flap;if(Math.abs(a)>as)CL*=Math.max(.35,1-(Math.abs(a)-as)*1.4);
   const wave=.03*clamp((mach-.9)/.2,0,1),CD=.019+.115*CL*CL+wave+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as):0);
   const vd=V>.5?mul(j.v,1/V):j.f,ld=norm(cross(vd,L));
   j.thr=clamp(j.thr+c.thr*.45*dt,0,1);j.ab+=((c.ab&&j.thr>.5?1:0)-j.ab)*Math.min(1,dt*3);if(c.ab)j.thr=Math.min(1,j.thr+dt*.8);
-  const thrust=(j.thr*232e3+j.ab*90e3)*Math.pow(rho/1.225,.7);
+  const thrust=(j.thr*jet.dry+j.ab*jet.ab)*Math.pow(rho/1.225,.7);
   let F=mul(j.f,thrust);F=add(F,vd,-Q*A*CD);F=add(F,ld,Q*A*CL);F=add(F,L,-Q*A*1.1*b);
   j.g=dot(F,j.u)/(m*9.81);F=add(F,U,-m*9.81);
   // putaran
@@ -251,7 +261,7 @@ function camera(dt,now){
   const U=enu(...(g=>[g.longitude/rad,g.latitude/rad])(geo(j.p))).u;
   let f=camF,u=camU,pos,yaw=orbit[0],pitch=orbit[1];
   if(mode=='menu'){yaw=now*.00012+2.4;pitch=.05;f=norm(add(j.f,U,-dot(j.f,U)));u=U}
-  if(view==1&&mode!='menu'){f=j.f;u=j.u;f=rot(f,u,yaw);f=rot(f,cross(u,f),pitch);u=norm(add(j.u,f,-dot(j.u,f)));pos=add(add(j.p,j.f,7.75),j.u,1.13)}
+  if(view==1&&mode!='menu'){f=j.f;u=j.u;f=rot(f,u,yaw);f=rot(f,cross(u,f),pitch);u=norm(add(j.u,f,-dot(j.u,f)));pos=add(add(j.p,j.f,jet.eye[0]),j.u,jet.eye[1])}
   else{
     f=rot(f,u,yaw);const l=cross(u,f);f=rot(f,l,pitch);u=cross(f,l);
     const far=(view==2?46:21)*zoom*(1+j.ab*.12);
@@ -263,14 +273,15 @@ function camera(dt,now){
   cam.frustum.fov=(62+clamp(j.V/400,0,1)*14+j.ab*4)*rad;
   cam.setView({destination:c3(pos),orientation:{direction:c3(f),up:c3(u)}});
 }
-const M=new C.Matrix4(),nodes={};
+let nodes={};
 function pose(now){
   const j=J,l=cross(j.u,j.f),p=j.p;
   C.Matrix4.fromArray([...j.f,0,...l,0,...j.u,0,...p,1],0,model.modelMatrix);
-  const el=(k,ang,x)=>nodes[k].matrix=C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationX(ang),new C.Cartesian3(x,.07,-4.9));
-  el('stabL',clamp(j.q*.45+j.r*.07,-.4,.4),1.9);el('stabR',clamp(j.q*.45-j.r*.07,-.4,.4),-1.9);
+  // letak engsel dan nosel ikut dari file model. F-35: sirip menyatu dengan badan. Mesin satu: tidak ada flameR
+  const el=(k,m)=>{const n=nodes[k];if(n)n.matrix=C.Matrix4.multiply(n.originalMatrix,m,new C.Matrix4())},put=(k,a)=>el(k,C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationX(a)));
+  put('stabL',clamp(j.q*.45+j.r*.07,-.4,.4));put('stabR',clamp(j.q*.45-j.r*.07,-.4,.4));
   const fl=j.ab*(.85+.15*Math.sin(now*.05)+.1*Math.random());
-  for(const[k,x]of[['flameL',.62],['flameR',-.62]]){nodes[k].show=j.ab>.04;nodes[k].matrix=C.Matrix4.fromTranslationRotationScale(new C.TranslationRotationScale(new C.Cartesian3(x,.1,-5),C.Quaternion.IDENTITY,new C.Cartesian3(.7+.3*j.ab,.7+.3*j.ab,Math.max(.05,fl))))}
+  for(const k of['flameL','flameR'])if(nodes[k]){nodes[k].show=j.ab>.04;el(k,C.Matrix4.fromScale(new C.Cartesian3(.7+.3*j.ab,.7+.3*j.ab,Math.max(.05,fl))))}
   nodes.gearDown.show=j.gearPos>.5;nodes.gearUp.show=j.gearPos<=.5;
   const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass','body'])nodes[k].show=!ck;
   S.shadowMap.enabled=QUAL[qual][5]>0&&j.agl<60&&!ck;
@@ -299,7 +310,7 @@ function hud(){
   F(38,800);txt(Math.round(j.V*3.6),lx,Y+6,'right');txt(Math.round(j.h).toLocaleString('id-ID'),rx,Y+6,'left');
   F(15);txt('km/j',lx,Y+26,'right');txt('m di atas laut',rx,Y+26,'left');
   txt('Mach '+j.mach.toFixed(2),lx,Y+50,'right');txt(j.g.toFixed(1)+' G',lx,Y+70,'right');
-  txt(Math.max(0,Math.round(j.agl-HG))+' m dari tanah',rx,Y+50,'left');txt((j.sink<0?'naik ':'turun ')+Math.abs(j.sink).toFixed(0)+' m/s',rx,Y+70,'left');
+  txt(Math.max(0,Math.round(j.agl-jet.hg))+' m dari tanah',rx,Y+50,'left');txt((j.sink<0?'naik ':'turun ')+Math.abs(j.sink).toFixed(0)+' m/s',rx,Y+70,'left');
   const bw=150,by=h-46;g.strokeRect(24,by,bw,12);g.fillRect(24,by,bw*j.thr,12);if(j.ab>.1){g.fillStyle='#ff7a2f';g.fillRect(24,by,bw*j.ab,12);g.fillStyle='#a8ffc4'}
   txt(j.ab>.1?'Afterburner':'Gas '+Math.round(j.thr*100)+'%',24,by-8,'left');txt(j.gearPos>.9?'Roda turun':j.gearPos<.1?'Roda naik':'Roda bergerak',24+bw+18,by+11,'left');
   F(14);txt(`${Math.round(fps)} fps, mutu ${QUAL[qual][0].toLowerCase()} (V)`,24,28,'left');F(15);
@@ -330,6 +341,8 @@ function crash(w){mode='crash';$('why').textContent=w;$('crash').hidden=false;$(
 $('places').innerHTML=PLACES.map((p,i)=>`<button data-i="${i}" disabled><b>${p[0]}</b><span>${p[1]}</span></button>`).join('');
 $('places').onclick=e=>{const b=e.target.closest('button');if(b)fly(+b.dataset.i)};$('again').onclick=()=>fly(place);
 // tombol ditunjuk: tempatnya langsung dimuat di latar menu, jadi waktu diklik sudah siap
+$('jets').innerHTML=Object.keys(JETS).map(k=>`<button data-k="${k}" aria-pressed="${k=='F-22'}" disabled>${k}</button>`).join('');
+$('jets').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.k)};
 let peek;for(const ev of['mouseover','focusin'])$('places').addEventListener(ev,e=>{const b=e.target.closest('button');clearTimeout(peek);if(b)peek=setTimeout(()=>{if(mode=='menu'&&place!=b.dataset.i)spawn(+b.dataset.i)},150)});
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.code;
@@ -356,6 +369,7 @@ function pad(dt){
   padIn={pitch:-ax[1],roll:ax[0],yaw:b[4]-b[5],thr:b[7]-b[6],ab:b[0]>.5?1:0,brake:b[1]};
   padLook=!!(ax[2]||ax[3]);if(padLook&&mode=='fly'){orbit[0]-=ax[2]*2.5*dt;orbit[1]=clamp(orbit[1]+ax[3]*1.8*dt,-1.2,1.2)}
   if(mode=='menu'){
+    const t=hit(5)-hit(4);if(t&&!$('jets').children[0].disabled){const k=Object.keys(JETS),n=k.length;pick(k[(k.findIndex(x=>JETS[x]==jet)+t+n)%n])}
     const l=[...$('places').children],i=l.indexOf(document.activeElement),to=hit(12)?i-2:hit(13)?(i?i+2:1):hit(14)?i-1:hit(15)?i+1:i; // petak dua kolom, yang pertama selebar dua
     if(i<0){if([0,12,13,14,15].some(hit))l[0].focus()}else if(hit(0))l[i].click();else if(to!=i)l[clamp(to,0,l.length-1)].focus();
   }else if(mode=='crash'&&hit(0))fly(place);
@@ -384,20 +398,30 @@ function frame(){
   pose(now);camera(dt,now);hud();noise();
 }
 spawn(0);
-window.game={pad,get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
-(async()=>{
-  try{
-    const b=Uint8Array.from(atob($('jet').textContent.trim()),c=>c.charCodeAt(0));
-    model=await C.Model.fromGltfAsync({gltf:b,shadows:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z});
-    model.imageBasedLighting.imageBasedLightingFactor=new C.Cartesian2(1.7,1.7);
-    S.primitives.add(model);
-    model.readyEvent.addEventListener(()=>{
-      for(const k of['body','stabL','stabR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR'])nodes[k]=model.getNode(k);
-      S.preUpdate.addEventListener(frame);$('load').textContent='Skala asli. Pilih tempat mulai.';document.querySelectorAll('#places button').forEach(b=>b.disabled=false);window.game.ready=true;
-      for(const p of PLACES.slice(2))preload(p[2],p[3]); // sambil menunggu dipilih
-    });
-  }catch(e){$('load').textContent='Pesawat gagal dimuat: '+e.message;console.error(e)}
-})();
+window.game={pad,pick,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
+// tiap model dimuat waktu pertama dipilih, lalu disimpan
+const cache={};
+function getModel(k){return cache[k]??=(async()=>{
+  const b=Uint8Array.from(atob($(JETS[k].file).textContent.trim()),c=>c.charCodeAt(0));
+  // basePath harus beda tiap pesawat: itu kunci simpanan Cesium, kalau sama semua model jadi F-22
+  const m=await C.Model.fromGltfAsync({gltf:b,basePath:k+'/',shadows:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z});
+  m.imageBasedLighting.imageBasedLightingFactor=new C.Cartesian2(1.7,1.7);S.primitives.add(m);
+  await new Promise((ok,no)=>{m.readyEvent.addEventListener(ok);m.errorEvent.addEventListener(no)});
+  m.show=false;
+  return{m,n:Object.fromEntries(['body','stabL','stabR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR'].map(q=>[q,m.getNode(q)]))};
+})()}
+const lock=x=>document.querySelectorAll('#places button,#jets button').forEach(b=>b.disabled=x);
+async function pick(k){ // dari menu saja: pesawat dipasang ulang di tempat mulai karena tinggi rodanya beda
+  const f=document.activeElement;lock(true);$('load').textContent=`Menyiapkan ${k}...`;
+  try{const{m,n}=await getModel(k);if(model)model.show=false;model=m;nodes=n;m.show=true;jet=JETS[k];spawn(place);
+    for(const b of $('jets').children)b.ariaPressed=b.dataset.k==k;$('load').textContent=`Skala asli. Kamu pakai ${k}. Pilih tempat mulai.`;
+  }catch(e){delete cache[k];$('load').textContent=`${k} gagal dimuat: ${e.message}`;console.error(e);if(!model)return}
+  lock(false);f?.focus();
+}
+pick('F-22').then(()=>{if(!model)return;
+  S.preUpdate.addEventListener(frame);window.game.ready=true;
+  for(const p of PLACES.slice(2))preload(p[2],p[3]); // sambil menunggu dipilih
+});
 }
 </script>
 </body>

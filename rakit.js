@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path');
 const V=require('./package.json').dependencies.cesium,CDN=`https://cdn.jsdelivr.net/npm/cesium@${V}/Build/Cesium/`;
 const src=fs.readFileSync('src/game.html','utf8'),tag='<script>window.CESIUM_BASE_URL';
 if(src.split(CDN).length!=4||src.split(tag).length!=2)throw Error('src/game.html: alamat Cesium '+V+' atau tag CESIUM_BASE_URL tidak cocok');
-const html=src.replace(tag,()=>`<script type="text/plain" id="jet">${fs.readFileSync('src/jet.glb','base64')}</script>\n${tag}`);
+const html=src.replace(tag,()=>fs.readdirSync('src').filter(f=>f.endsWith('.glb')).map(f=>`<script type="text/plain" id="${f.slice(0,-4)}">${fs.readFileSync('src/'+f,'base64')}</script>\n`).join('')+tag);
 fs.writeFileSync('Raptor.html',html);
 fs.mkdirSync('build/cesium',{recursive:true});
 fs.writeFileSync('build/index.html',html.replaceAll(CDN,'cesium/'));

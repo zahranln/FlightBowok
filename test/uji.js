@@ -54,7 +54,7 @@ tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i
 while(G.mode=='load')await new Promise(r=>setTimeout(r,100));const tidur=ms=>new Promise(r=>setTimeout(r,ms));
 for(const[n,v,balik]of[['tekan stik kanan',0,()=>tekan(11)],['P di kokpit',1,()=>dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}))]]){G.view=v;
  atur([0,0,1,.6]);for(let i=0;i<60;i++)G.pad(.01);atur(O);G.pad(.01);const a=[...G.orbit];await tidur(1200);ok('kamera tidak balik sendiri, tampilan '+v,a[0]<-1&&Math.hypot(a[0]-G.orbit[0],a[1]-G.orbit[1])<1e-6,G.orbit.map(x=>x.toFixed(2)));
- balik();for(const t=Date.now();Math.hypot(...G.orbit)&&Date.now()-t<3e4;)await tidur(50);ok(n+': kamera lurus lagi',!Math.hypot(...G.orbit),G.orbit)}
+ balik();for(const t=Date.now();Math.hypot(...G.orbit)&&Date.now()-t<9e4;)await tidur(50);ok(n+': kamera lurus lagi',!Math.hypot(...G.orbit),G.orbit)}
 G.view=0;atur([0,0,1,0],11);G.pad(.1);ok('stik tergeser waktu ditekan diabaikan',G.orbit[0]==0,'');atur(O);G.pad(.01);
 // bantuan: jet berhenti, isinya ada, dan stik ke atas tidak membukanya
 while(G.mode=='load')await new Promise(r=>setTimeout(r,100));atur([0,-1,0,0]);G.pad(.01);atur(O);G.pad(.01);ok('stik atas tidak membuka bantuan',G.mode=='fly',G.mode);

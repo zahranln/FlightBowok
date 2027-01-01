@@ -93,12 +93,13 @@ function runway(lon,lat){ // jarak ke garis tengah dan posisi sepanjang landasan
 // ---------- medan: ubin Terrarium (AWS Open Data)
 const N=33,scheme=new C.WebMercatorTilingScheme(),cv=document.createElement('canvas');cv.width=cv.height=256;
 const cx=cv.getContext('2d',{willReadFrequently:true});
-// Server medan lambat dan Chrome cuma membuka 6 koneksi ke sana, sedangkan peta baru tampil sesudah medannya ada.
+// Server medan lambat dan Chrome cuma membuka 6 koneksi per alamat (makanya dibagi ke 4 alamat bucket yang sama), sedangkan peta baru tampil sesudah medannya ada.
 // Ubin peta cuma butuh 33x33 titik, jadi satu gambar 256 piksel dari 1-3 tingkat di atasnya dibagi ke banyak ubin.
+const AWS=['s3.amazonaws.com/elevation-tiles-prod','s3.us-east-1.amazonaws.com/elevation-tiles-prod','elevation-tiles-prod.s3.amazonaws.com','elevation-tiles-prod.s3.us-east-1.amazonaws.com'];
 const up=z=>z<2?0:(z-2)%3+1,pics=new Map(); // gambar yang dipakai cuma tingkat 0, 1, 4, 7, 10, 13
 function picture(x,y,z){
   const k=`${z}/${x}/${y}`,p=pics.get(k)??(async()=>{
-    const get=()=>fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${k}.png`),r=await get().catch(get); // putus sekali, coba lagi
+    const get=()=>fetch(`https://${AWS[(x+2*y)%4]}/terrarium/${k}.png`),r=await get().catch(get); // putus sekali, coba lagi
     if(!r.ok)throw Error('medan '+r.status);
     const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'});cx.drawImage(b,0,0);
     const d=cx.getImageData(0,0,256,256).data,o=new Float32Array(65536);
@@ -106,11 +107,12 @@ function picture(x,y,z){
     return o;
   })();
   pics.delete(k);pics.set(k,p);p.catch(()=>pics.delete(k)); // yang gagal boleh dicoba lagi
-  if(pics.size>100)pics.delete(pics.keys().next().value); // 100 gambar = 26 MB
+  if(pics.size>150)pics.delete(pics.keys().next().value); // 150 gambar = 39 MB
   return p;
 }
-function preload(lon,lat){ // minta semua tingkat sekaligus, tidak menunggu giliran satu-satu
-  for(const z of[0,1,4,7,10,13]){const t=scheme.positionToTileXY(C.Cartographic.fromDegrees(lon,lat),z);picture(t.x,t.y,z)}
+function preload(lon,lat,n=0){ // minta semua tingkat sekaligus, tidak menunggu giliran satu-satu; n: berapa ubin tetangga ikut diminta
+  for(const z of[0,1,4,7,10,13]){const t=scheme.positionToTileXY(C.Cartographic.fromDegrees(lon,lat),z),m=z<7?0:n;
+    for(let i=-m;i<=m;i++)for(let j=-m;j<=m;j++)picture(t.x+i,t.y+j,z)}
 }
 async function heights(x,y,z){
   const s=up(z),w=256>>s,ox=x%(1<<s)*w,oy=y%(1<<s)*w,d=await picture(x>>s,y>>s,z-s),o=new Float32Array(N*N),q=scheme.tileXYToRectangle(x,y,z);
@@ -152,7 +154,7 @@ function spawn(i){
   place=i;let[, ,lon,lat,h,hd]=PLACES[i],v=230,gear=0,thr=.45;hd*=rad;
   if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+HG;hd=RHDG;v=0;gear=1;thr=0}
   if(i==1){lon=RA[0]-Math.sin(RHDG)*1e4/KX;lat=RA[1]-Math.cos(RHDG)*1e4/KY;h=RH+560;hd=RHDG;v=90;gear=1;thr=.35}
-  preload(lon,lat);
+  preload(lon,lat);preload(lon+Math.sin(hd)*8e3/(KY*Math.cos(lat*rad)),lat+Math.cos(hd)*8e3/KY,1); // 8 km di depan hidung
   const{e,n,u}=enu(lon,lat),f=add(mul(e,Math.sin(hd)),n,Math.cos(hd));
   J={p:ecef(lon,lat,h),v:mul(f,v),f,u,q:0,r:0,y:0,thr,ab:0,gear,gearPos:gear,ground:i==0,g:1,a:0,V:v,gh:RH,sink:0,t:0,h,agl:h-RH,mach:0};
   // 9 pagi waktu setempat, supaya terangnya selalu pas
@@ -312,6 +314,8 @@ function menu(){mode='menu';$('menu').hidden=false;$('crash').hidden=true;$('msg
 function crash(w){mode='crash';$('why').textContent=w;$('crash').hidden=false;$('msg').textContent='';$('again').focus()}
 $('places').innerHTML=PLACES.map((p,i)=>`<button data-i="${i}" disabled><b>${p[0]}</b><span>${p[1]}</span></button>`).join('');
 $('places').onclick=e=>{const b=e.target.closest('button');if(b)fly(+b.dataset.i)};$('again').onclick=()=>fly(place);
+// tombol ditunjuk: tempatnya langsung dimuat di latar menu, jadi waktu diklik sudah siap
+let peek;for(const ev of['mouseover','focusin'])$('places').addEventListener(ev,e=>{const b=e.target.closest('button');clearTimeout(peek);if(b)peek=setTimeout(()=>{if(mode=='menu'&&place!=b.dataset.i)spawn(+b.dataset.i)},150)});
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.code;
   if(mode=='fly'&&/^(Space|Arrow)/.test(k))e.preventDefault();
@@ -348,6 +352,7 @@ window.game={get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RH
     model.readyEvent.addEventListener(()=>{
       for(const k of['body','stabL','stabR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR'])nodes[k]=model.getNode(k);
       S.preUpdate.addEventListener(frame);$('load').textContent='Skala asli. Pilih tempat mulai.';document.querySelectorAll('#places button').forEach(b=>b.disabled=false);window.game.ready=true;
+      for(const p of PLACES.slice(2))preload(p[2],p[3]); // sambil menunggu dipilih
     });
   }catch(e){$('load').textContent='Pesawat gagal dimuat: '+e.message;console.error(e)}
 })();

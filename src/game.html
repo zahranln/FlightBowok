@@ -35,7 +35,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
 <canvas id="hud"></canvas>
 <div id="msg" role="status"></div>
 <div id="wait" role="status" hidden><span id="where"></span><small>Esc: kembali ke menu</small></div>
-<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Sentinel-2: ESA WorldCover 2021, Copernicus. Medan: Terrain Tiles (AWS, Mapzen). F-22: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
+<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). F-22: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
 <section id="menu">
   <h1>Raptor 1:1</h1>
   <p id="load">Menyiapkan bumi dan pesawat...</p>
@@ -133,18 +133,9 @@ async function heights(x,y,z){
 const terrain=new C.CustomHeightmapTerrainProvider({width:N,height:N,tilingScheme:scheme,callback:heights,credit:'Medan: Terrain Tiles, AWS Open Data / Mapzen'});
 terrain.getTileDataAvailable=(x,y,z)=>z<=15;
 
-const citra=new C.UrlTemplateImageryProvider({
+const W=new C.CesiumWidget('globe',{baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({
   url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',maximumLevel:18,
-  credit:'Citra: Esri, Maxar, Earthstar Geographics'});
-// Jawa tingkat 10-14 (10 m per piksel) ikut disimpan di aplikasi, jadi tanah langsung berwarna. Yang lebih tajam tetap dari Esri.
-const esri=citra.requestImage.bind(citra),JAWA=[810,528,838,537]; // kotak ubin tingkat 10, sama dengan foto-jawa.py
-if(APP)citra.requestImage=(x,y,z,q)=>{
-  const s=z-10,a=x>>s,b=y>>s;
-  if(s<0||s>4||a<JAWA[0]||b<JAWA[1]||a>JAWA[2]||b>JAWA[3])return esri(x,y,z,q);
-  return fetch(`medan://pc/foto/${z}/${x}/${y}`).then(async r=>{if(r.status!=200)throw 0;return createImageBitmap(await r.blob(),{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})})
-    .catch(()=>esri(x,y,z,new C.Request())); // laut lepas tidak disimpan
-};
-const W=new C.CesiumWidget('globe',{baseLayer:new C.ImageryLayer(citra),terrainProvider:terrain,creditContainer:'cz',msaaSamples:1,shouldAnimate:false});
+  credit:'Citra: Esri, Maxar, Earthstar Geographics'})),terrainProvider:terrain,creditContainer:'cz',msaaSamples:1,shouldAnimate:false});
 const S=W.scene,G=S.globe,cam=S.camera;
 S.screenSpaceCameraController.enableInputs=false;G.depthTestAgainstTerrain=true;cam.frustum.near=.5;
 S.shadowMap.maximumDistance=120;S.shadowMap.darkness=.45;G.shadows=C.ShadowMode.RECEIVE_ONLY;

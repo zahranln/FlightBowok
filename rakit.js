@@ -9,7 +9,7 @@ fs.mkdirSync('build/cesium',{recursive:true});
 fs.writeFileSync('build/index.html',html.replaceAll(CDN,'cesium/'));
 for(const f of['main.js','icon.png'])fs.copyFileSync('src/'+f,'build/'+f);
 fs.writeFileSync('build/package.json',JSON.stringify({name:'raptor',productName:'Raptor',version:require('./package.json').version,main:'main.js'}));
-for(const d of['medan','foto']){fs.rmSync('build/'+d,{recursive:true,force:true});fs.cpSync('src/'+d,'build/'+d,{recursive:true})}
+fs.rmSync('build/medan',{recursive:true,force:true});fs.cpSync('src/medan','build/medan',{recursive:true});
 const ce=path.join('node_modules','cesium');
 for(const f of['Cesium.js','Assets','ThirdParty','Widgets'])fs.cpSync(path.join(ce,'Build','Cesium',f),'build/cesium/'+f,{recursive:true});
 fs.copyFileSync(path.join(ce,'LICENSE.md'),'build/cesium/LICENSE.md');

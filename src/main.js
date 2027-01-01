@@ -5,8 +5,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'medan',privileges:{supportFetchAP
 app.whenReady().then(()=>{
   // medan Jawa yang ikut disimpan; 204 = tidak ada di sini, game mengambilnya dari internet
   protocol.handle('medan',async({url})=>{
-    const k=new URL(url).pathname,h={'access-control-allow-origin':'*'},t=/^\/foto\/(\d+)\/(\d+)\/(\d+)$/.exec(k);
-    const b=t?await foto(+t[1],+t[2],+t[3]).catch(()=>null):/^(\/\d+){3}\.png$/.test(k)&&await fs.promises.readFile(__dirname+'/medan'+k).catch(()=>null);
+    const k=new URL(url).pathname,h={'access-control-allow-origin':'*'},b=/^(\/\d+){3}\.png$/.test(k)&&await fs.promises.readFile(__dirname+'/medan'+k).catch(()=>null);
     return new Response(b||null,{status:b?200:204,headers:h});
   });
   const cek=process.argv.includes('--uji'); // uji: tanpa jendela dan tanpa suara, jangan mengganggu yang punya PC
@@ -18,15 +17,6 @@ app.whenReady().then(()=>{
   w.webContents.on('before-input-event',(e,i)=>{if(i.type=='keyDown'&&i.key=='F11')w.setFullScreen(!w.isFullScreen())});
   if(cek)uji(w);
 });
-// Satu berkas foto/x_y.bin = satu ubin tingkat 10 beserta anaknya sampai tingkat 14: 341 panjang (uint32), lalu isi WebP berurutan
-async function foto(z,x,y){
-  const s=z-10,n=2**s,f=await fs.promises.open(`${__dirname}/foto/${x>>s}_${y>>s}.bin`);
-  try{
-    const h=Buffer.alloc(1364),i=(4**s-1)/3+y%n*n+x%n;await f.read(h,0,1364,0);
-    let at=1364;for(let k=0;k<i;k++)at+=h.readUInt32LE(k*4);
-    const b=Buffer.alloc(h.readUInt32LE(i*4));await f.read(b,0,b.length,at);return b.length?b:null;
-  }finally{await f.close()}
-}
 app.on('window-all-closed',()=>app.quit());
 
 async function uji(w){ // npm test

@@ -20,8 +20,6 @@ const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok('me
 G.spawn(2);w=run(60,{pitch:-.5},gr);ok('nabrak terdeteksi',!!w,w);
 for(const k of['7/101/66','10/815/529','13/6526/4237'])ok('medan dari PC '+k,(await fetch('medan://pc/'+k+'.png')).status==200,'');
 ok('medan luar Jawa dari internet',(await fetch('medan://pc/10/759/428.png')).status==204,'');
-ok('foto Jogja dari PC',(await fetch('medan://pc/foto/14/13214/8546')).status==200,'');
-ok('foto luar Jawa dari internet',(await fetch('medan://pc/foto/14/12148/6860')).status==204,'');
 // layar memuat: fisika diam dulu, lalu jalan sendiri (paling lama 10 detik). M: uji tanpa suara
 dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));G.fly(2);await new Promise(r=>setTimeout(r,200));ok('memuat dulu, jet diam',G.mode=='load'&&G.J.t==0,G.mode);
 for(const t=Date.now();G.mode=='load'&&Date.now()-t<13e3;)await new Promise(r=>setTimeout(r,100));ok('sesudah memuat langsung terbang',G.mode=='fly',G.mode);

@@ -55,6 +55,7 @@ body.kokpit #msg{top:49%}
     <tr><th>Gas tambah / kurang</th><td>X / Z</td><td>RT / LT</td></tr>
     <tr><th>Afterburner</th><td>tahan Spasi</td><td>tahan A</td></tr>
     <tr><th>Rem</th><td>tahan B</td><td>tahan B</td></tr>
+    <tr><th>Manuver ekstrem, hidung boleh jauh mendongak</th><td>tahan T</td><td>tahan tekan stik kiri</td></tr>
     <tr><th>Roda naik / turun</th><td>G</td><td>X</td></tr>
     <tr><th>Sayap F-14: otomatis, dilipat, dibuka</th><td>F</td><td>tekan stik kanan</td></tr>
     <tr><th>Ganti kamera: belakang, kokpit, jauh</th><td>C</td><td>Y</td></tr>
@@ -75,6 +76,8 @@ body.kokpit #msg{top:49%}
   <p>Tahan Spasi (A di controller) dan tunggu 260 km/j. Tahan W (stik kiri ke atas) sebentar sampai terangkat, lalu tekan G (X) untuk melipat roda.</p>
   <h2>Belok</h2>
   <p>Miringkan jet dengan A / D, lalu tahan W supaya berbelok. Jet tidak kembali datar sendiri, jadi miringkan balik sesudahnya.</p>
+  <h2>Manuver ekstrem</h2>
+  <p>Pelankan jet sampai sekitar 450 km/j, lalu tahan T dan W bersamaan (tekan stik kiri sambil didorong ke atas). Hidung mendongak jauh sementara jet tetap melaju ke depan. Lepas keduanya supaya hidung turun lagi, lalu tambah gas. Su-57 dan MiG-29 paling jauh, F-22 dan Su-57 tetap bisa dikemudikan waktu sangat pelan karena noselnya membelok. F-16 dan SR-71 tidak bisa. Lakukan di atas 1.000 m.</p>
   <h2>Mendarat</h2>
   <p>Roda turun, 260 sampai 300 km/j, sayap datar, hidung sedikit naik. Turun pelan: lebih dari 7 m/s waktu menyentuh tanah berarti nabrak. Sesudah menyentuh tanah, tahan Z dan B (LT dan B).</p>
   <h2>Kalau muncul STALL</h2>
@@ -245,17 +248,18 @@ const PLACES=[
 // nav: letak lampu (kiri, atas, depan) di ujung sayap kiri dan pucuk ekor tegak kiri, diukur dari file model; yang kanan dicerminkan
 // lipat: sudut lipat sayap paling jauh, cuma F-14
 // cd: pengali hambatan, naik: seberapa cepat tenaga turun di udara tipis, gm: G paling besar, rr: pengali laju miring, jauh: pengali jarak kamera
+// am: batas dongakan hidung (rad) selama tombol manuver ditahan, tv: kuatnya nosel yang bisa membelok. Tanpa am: tidak bisa manuver ekstrem
 // oleh: pembuat, halaman, lisensi, alamat lisensi. Yang tidak punya: koleksi bohmerang, CC BY 4.0
 const SF='https://sketchfab.com/3d-models/',CCL='https://creativecommons.org/licenses/',BY='CC BY 4.0',BYU=CCL+'by/4.0/',NC='CC BY-NC-SA 4.0',NCU=CCL+'by-nc-sa/4.0/';
 const JETS={
- 'F-22':{file:'jet',nav:[6.77,-.11,-1.24,2.98,3.15,-3.09],hg:2.04,eye:[7.75,1.13],kokpit:[.345,-1.65,1.45],A:78,m:27000,dry:232e3,ab:90e3},
- 'F-14':{file:'f14',nav:[9.75,.42,-1.76,1.65,2.85,-5.97],hg:2.72,eye:[7.61,1.14],kokpit:[.34,-2.8,1.55],A:80,m:27000,dry:148e3,ab:120e3,lipat:48*rad},
- 'F-15':{file:'f15',nav:[6.49,.05,-1.86,1.69,3.41,-5.95],hg:2.39,eye:[7.1,1.2],kokpit:[.375,-2.75,1.4],A:60,m:24000,dry:158e3,ab:101e3,oleh:['Muhamad Mirza Arrafi',SF+'mcdonnell-douglas-f-15-eagle-fighter-jet-703a300c4e0546429a9f9038b3344a5d',BY,BYU]},
- 'F-16':{file:'f16',nav:[4.69,.01,.26,0,3.31,-5.2],hg:1.88,eye:[5.25,.91],kokpit:[.32,-2.1,1.15],A:30,m:12000,dry:76e3,ab:51e3},
- 'F-18':{file:'f18',nav:[6.51,.05,-.31,1.82,3.02,-4.68],hg:2.42,eye:[6.22,1.16],kokpit:[.345,-2.85,1.55],A:50,m:20000,dry:116e3,ab:80e3},
- 'F-35':{file:'f35',nav:[6.57,-.01,-1.42,2.34,2.69,-5.01],hg:2.55,eye:[6.76,.82],kokpit:[.4,-1.95,1.1],A:46,m:19500,dry:125e3,ab:66e3},
- 'MiG-29':{file:'mig29',nav:[5.68,-.05,-2.28,1.99,2.87,-4.66],hg:1.86,eye:[5.5,1.1],kokpit:[.35,-1.15,1.25],A:45,m:15000,dry:100e3,ab:63e3,oleh:['bohmerang',SF+'mig-29-fighter-jet-free-0a21787096244220b246ec8747e7b09c',NC,NCU]},
- 'Su-57':{file:'su57',nav:[7.08,-.09,-2.16,3.34,2.17,-3.93],hg:2.41,eye:[8.3,1.08],kokpit:[.46,-1.05,1.35],A:80,m:25000,dry:186e3,ab:108e3,oleh:['bohmerang',SF+'sukhoi-su-57-felon-fighter-jet-free-59995d6f34ba4bb7990195be3a745fc5',NC,NCU]},
+ 'F-22':{file:'jet',nav:[6.77,-.11,-1.24,2.98,3.15,-3.09],hg:2.04,eye:[7.75,1.13],kokpit:[.345,-1.65,1.45],A:78,m:27000,dry:232e3,ab:90e3,gm:9,am:1.05,tv:.8},
+ 'F-14':{file:'f14',nav:[9.75,.42,-1.76,1.65,2.85,-5.97],hg:2.72,eye:[7.61,1.14],kokpit:[.34,-2.8,1.55],A:80,m:27000,dry:148e3,ab:120e3,gm:7,rr:.75,am:.85,lipat:48*rad},
+ 'F-15':{file:'f15',nav:[6.49,.05,-1.86,1.69,3.41,-5.95],hg:2.39,eye:[7.1,1.2],kokpit:[.375,-2.75,1.4],A:60,m:24000,dry:158e3,ab:101e3,gm:9,rr:.95,am:.7,oleh:['Muhamad Mirza Arrafi',SF+'mcdonnell-douglas-f-15-eagle-fighter-jet-703a300c4e0546429a9f9038b3344a5d',BY,BYU]},
+ 'F-16':{file:'f16',nav:[4.69,.01,.26,0,3.31,-5.2],hg:1.88,eye:[5.25,.91],kokpit:[.32,-2.1,1.15],A:30,m:12000,dry:76e3,ab:51e3,gm:9,rr:1.3},
+ 'F-18':{file:'f18',nav:[6.51,.05,-.31,1.82,3.02,-4.68],hg:2.42,eye:[6.22,1.16],kokpit:[.345,-2.85,1.55],A:50,m:20000,dry:116e3,ab:80e3,gm:7.5,rr:1.05,am:.9},
+ 'F-35':{file:'f35',nav:[6.57,-.01,-1.42,2.34,2.69,-5.01],hg:2.55,eye:[6.76,.82],kokpit:[.4,-1.95,1.1],A:46,m:19500,dry:125e3,ab:66e3,gm:9,rr:.9,am:.87},
+ 'MiG-29':{file:'mig29',nav:[5.68,-.05,-2.28,1.99,2.87,-4.66],hg:1.86,eye:[5.5,1.1],kokpit:[.35,-1.15,1.25],A:45,m:15000,dry:100e3,ab:63e3,gm:9,rr:1.15,am:1.3,oleh:['bohmerang',SF+'mig-29-fighter-jet-free-0a21787096244220b246ec8747e7b09c',NC,NCU]},
+ 'Su-57':{file:'su57',nav:[7.08,-.09,-2.16,3.34,2.17,-3.93],hg:2.41,eye:[8.3,1.08],kokpit:[.46,-1.05,1.35],A:80,m:25000,dry:186e3,ab:108e3,gm:9,am:1.4,tv:1,oleh:['bohmerang',SF+'sukhoi-su-57-felon-fighter-jet-free-59995d6f34ba4bb7990195be3a745fc5',NC,NCU]},
  // Lisensi SR-71 melarang filenya disebar, jadi src/sr71.glb cuma ada di PC pemilik. Tanpa file itu tombolnya hilang
  'SR-71':{file:'sr71',nav:[8.34,-.62,-6.14,3.47,2.72,-6.29],hg:3.03,eye:[16.8,-.1],kokpit:[.37,-1.05,1.1],A:167,m:45000,dry:222e3,ab:80e3,cd:.35,naik:.35,gm:3,rr:.4,jauh:1.7,oleh:['helijah',SF+'lockheed-sr-71-blackbird-1850c7bb7ac54902bd9868381ff8b652','Sketchfab Standard','https://sketchfab.com/licenses']},
 };
@@ -281,26 +285,29 @@ function step(j,c,dt,ground){
   const P=geo(j.p),h=P.height,{u:U}=enu(P.longitude/rad,P.latitude/rad),rho=1.225*Math.exp(-h/8600),V=len(j.v),mach=V/Math.max(295,340-h*.0041);
   const L=cross(j.u,j.f); // kiri
   const vf=dot(j.v,j.f),vu=dot(j.v,j.u),vl=dot(j.v,L);
-  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.atan2(vl,Math.max(1,vf)):0,Q=.5*rho*V*V,{A,m,hg:HG,cd=1,naik=.7,gm=8,rr=1}=jet;
+  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.asin(clamp(vl/V,-1,1)):0,Q=.5*rho*V*V,{A,m,hg:HG,cd=1,naik=.7,gm=8,rr=1,am=.5,tv=0}=jet;
   const flap=j.gearPos*.35,as=.45;
   if(jet.lipat)j.sweep+=clamp([autoSweep(mach),1,0][j.wing]-j.sweep,-dt*.2,dt*.2); // 5 detik dari terbuka sampai terlipat
   let CL=(a>=0?Math.min(a,as):Math.max(a,-as))*3.7+flap;if(Math.abs(a)>as)CL*=Math.max(.35,1-(Math.abs(a)-as)*1.4);CL*=1-.35*j.sweep; // terlipat: daya angkat kurang, hambatan dekat kecepatan suara juga kurang
-  const wave=.03*(1-.35*j.sweep)*clamp((mach-.9)/.2,0,1),CD=.019*cd+.115*CL*CL+wave*cd+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as):0);
+  const wave=.03*(1-.35*j.sweep)*clamp((mach-.9)/.2,0,1),CD=.019*cd+.115*CL*CL+wave*cd+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as)+1.2*(Math.abs(a)-as)**2:0);
   const vd=V>.5?mul(j.v,1/V):j.f,ld=norm(cross(vd,L));
   j.thr=clamp(j.thr+c.thr*.45*dt,0,1);j.ab+=((c.ab&&j.thr>.5?1:0)-j.ab)*Math.min(1,dt*3);if(c.ab)j.thr=Math.min(1,j.thr+dt*.8);
   const thrust=(j.thr*jet.dry+j.ab*jet.ab)*Math.pow(rho/1.225,naik);
   let F=mul(j.f,thrust);F=add(F,vd,-Q*A*CD);F=add(F,ld,Q*A*CL);F=add(F,L,-Q*A*1.1*b);
   j.g=dot(F,j.u)/(m*9.81);F=add(F,U,-m*9.81);
   // putaran
-  const au=clamp(Q/4500,0,1),gmax=Math.max(.12,Math.min(1.05,gm*9.81/Math.max(V,40)));
+  // manuver: batas hidung dilepas, tapi cuma kalau sayapnya tidak akan kena lebih dari sekitar 1,3 kali gm
+  const man=j.man=c.man&&am>.5&&!j.ground?clamp((1.3-Q*A*as*3.7/(m*9.81*gm))/.3,0,1):0,lim=.5+(am-.5)*man,nos=man*tv*j.thr;
+  const au=Math.max(clamp(Q/4500,0,1),nos),gmax=Math.max(.12,1.2*man,Math.min(1.05,gm*9.81/Math.max(V,40)));
   let q=c.pitch*(c.pitch>0?gmax:gmax*.45)*au;
-  if(q>0)q*=clamp((.5-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
-  if(!j.ground){q-=Math.max(0,a-.42)*2.5;if(V<65)q-=(65-V)*.012*Math.max(0,dot(j.f,U)+.3)}
+  if(q>0)q*=clamp((lim-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
+  if(!j.ground){q-=Math.min(1.2,Math.max(0,a-lim+.08)*2.5);if(V<65)q-=(1-nos)*(65-V)*.012*Math.max(0,dot(j.f,U)+.3)}
   // stik dilepas: komputer terbang menjaga arah lintasan (naik, datar, atau turun) yang terakhir
   const gam=V>5?Math.asin(clamp(dot(j.v,U)/V,-1,1)):0,up=dot(j.u,U);
   if(c.pitch||j.ground||Math.abs(j.q)>.12||j.hold==null)j.hold=gam;
   else if(up>.25&&a<.3)q+=clamp((j.hold-gam)*1.1,-.12,.12)*au;
-  const r=c.roll*3.4*rr*au,y=c.yaw*.28*au+b*1.6*au;
+  // hidung jauh mendongak: jet berputar mengelilingi arah terbangnya, lebih pelan, bukan mengelilingi badannya
+  const hi=clamp((a-.5)/.2,0,1),rs=c.roll*3.4*rr*au*(1-.7*hi),r=rs*(1-hi+hi*Math.cos(a)),y=c.yaw*(.28+.5*nos)*au+b*1.6*au-rs*hi*Math.sin(a);
   j.q+=(q-j.q)*Math.min(1,dt*6);j.r+=(r-j.r)*Math.min(1,dt*7);j.y+=(y-j.y)*Math.min(1,dt*5);
   if(!j.ground){
     let f=rot(j.f,L,-j.q*dt),u=rot(j.u,L,-j.q*dt);u=rot(u,f,j.r*dt);f=rot(f,u,j.y*dt);
@@ -519,8 +526,8 @@ function hud(){
   pesan(j);
 }
 function pesan(j){
-  let m='';
-  if(!j.ground){if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';else if(j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';
+  let m='';const manuver=input().man;
+  if(!j.ground){if((manuver||j.a<=.4&&j.V>=58)&&j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';else if(manuver&&!jet.am)m='Jet ini tidak bisa manuver ekstrem';else if(manuver&&!j.man)m='Terlalu kencang untuk manuver, pelankan dulu';else if(j.man)m=`Manuver: hidung ${Math.round(j.a/rad)}° dari arah terbang`;else if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';
     else if(j.touch==null&&place==0&&j.gear&&j.agl>15)m=`Tekan ${padOn?'X':'G'} untuk melipat roda`}
   else if(j.touch!=null)m=j.V<1?`Mendarat mulus. Sentuhan ${j.touch.toFixed(1)} m/s.`:`Rem: tahan ${padOn?'LT':'Z'} dan B`;
   else if(j.V<1&&j.thr<.05)m=`Tahan ${padOn?'A':'Spasi'} untuk lepas landas`;else if(j.V>70)m=padOn?'Stik kiri ke atas pelan':'Tahan W pelan';
@@ -565,7 +572,7 @@ function act(k){
 }
 addEventListener('keyup',e=>K.delete(e.code));addEventListener('blur',()=>K.clear());
 // controller Xbox (tata letak 'standard'). Stik dikuadratkan supaya gerakan kecil halus
-const AXIS0={pitch:0,roll:0,yaw:0,thr:0,ab:0,brake:0};
+const AXIS0={pitch:0,roll:0,yaw:0,thr:0,ab:0,brake:0,man:0};
 let padIn=AXIS0,padOld=[],padArah=[],padOn=false,padLook=false;
 function pad(dt){
   const p=[...navigator.getGamepads()].find(p=>p?.mapping=='standard');
@@ -574,7 +581,7 @@ function pad(dt){
   if(ax[1]<-.1)now[12]=true;if(ax[1]>.1)now[13]=true;if(ax[0]<-.1)now[14]=true;if(ax[0]>.1)now[15]=true; // stik kiri juga memindah pilihan di menu
   const hit=i=>now[i]&&!padOld[i];
   if(now.some(x=>x)||ax.some(x=>x))padOn=true;
-  padIn={pitch:-ax[1],roll:ax[0],yaw:b[4]-b[5],thr:b[7]-b[6],ab:b[0]>.5?1:0,brake:b[1]};
+  padIn={pitch:-ax[1],roll:ax[0],yaw:b[4]-b[5],thr:b[7]-b[6],ab:b[0]>.5?1:0,brake:b[1],man:b[10]>.5?1:0};
   padLook=!!(ax[2]||ax[3]);if(padLook&&mode=='fly'){orbit[0]-=ax[2]*2.5*dt;orbit[1]=clamp(orbit[1]+ax[3]*1.8*dt,-1.2,1.2)}
   if(mode=='menu'||mode=='help')$(mode).scrollTop+=ax[3]*900*dt; // stik kanan menggulung
   if(mode=='menu'){
@@ -586,7 +593,7 @@ function pad(dt){
   if(hit(8))act('KeyR');if(hit(9))act('Escape');
   padOld=now;
 }
-const input=()=>{const c={pitch:key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB')};for(const k in c)c[k]=clamp(c[k]+padIn[k],-1,1);return c};
+const input=()=>{const c={pitch:key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB'),man:key('KeyT')};for(const k in c)c[k]=clamp(c[k]+padIn[k],-1,1);return c};
 function sim(t){const c=input();const n=Math.ceil(t/.01);J.gh=groundAt(J.p,J.gh);for(let i=0;i<n;i++){const w=step(J,c,t/n,J.gh);if(w){crash(w);return}}}
 // mutu: nama, skala resolusi, kasar peta, msaa, fxaa, ukuran bayangan (0 = mati)
 const QUAL=[['Tinggi',1,2,4,false,2048],['Sedang',1,2.7,1,true,1024],['Ringan',.8,4,1,true,0],['Kentang',.6,6,1,false,0]];

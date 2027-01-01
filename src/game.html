@@ -23,7 +23,8 @@ button:disabled{opacity:.45;cursor:wait}
 #places{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}#jets button{padding:8px 2px;text-align:center}#jets [aria-pressed=true]{background:var(--hud);color:#04140c}
 #places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
 #places button:first-child{grid-column:1/-1;background:var(--hot);color:#1a0b02}#places button:first-child span{color:#3b1a05}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-weight:600;color:var(--hud)}dd{margin:0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:2px 12px 2px 0;font-weight:400}td{font-weight:600;color:var(--hud)}tr:first-child td{color:#b9c6cc}
+#help{position:absolute;inset:0;padding:28px max(26px,50vw - 540px);background:var(--panel);overflow:auto}#help .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:0 48px}
 #msg{position:absolute;left:50%;top:78%;transform:translateX(-50%);text-align:center;font-size:20px;font-weight:600;text-shadow:0 1px 6px #000;pointer-events:none;width:min(90vw,640px)}
 #wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;background:#0b1216;font-size:24px;font-weight:600;text-align:center}#wait small{font-size:16px;font-weight:400;color:#b9c6cc}
 #crash{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#4a1206cc;text-align:center}
@@ -41,36 +42,43 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
   <p id="load">Menyiapkan bumi dan pesawat...</p>
   <div id="jets" role="group" aria-label="Pilih pesawat"></div>
   <div id="places"></div>
-  <h2>Kontrol</h2>
-  <dl>
-    <dt>W / S</dt><dd>hidung naik / turun</dd>
-    <dt>A / D</dt><dd>miring kiri / kanan</dd>
-    <dt>Q / E</dt><dd>belok ekor, dan setir di landasan</dd>
-    <dt>X / Z</dt><dd>gas tambah / kurang</dd>
-    <dt>Spasi</dt><dd>tahan untuk afterburner</dd>
-    <dt>B</dt><dd>rem</dd>
-    <dt>G</dt><dd>roda</dd>
-    <dt>F</dt><dd>sayap F-14: otomatis, dilipat, dibuka</dd>
-    <dt>C</dt><dd>ganti kamera, geser mouse untuk melihat sekeliling</dd>
-    <dt>R / Esc</dt><dd>ulang / menu</dd>
-    <dt>M / V</dt><dd>suara / mutu gambar</dd>
-  </dl>
-  <h2>Controller Xbox</h2>
-  <dl>
-    <dt>Stik kiri</dt><dd>atas / bawah: hidung naik / turun, kiri / kanan: miring</dd>
-    <dt>Stik kanan</dt><dd>melihat sekeliling</dd>
-    <dt>RT / LT</dt><dd>gas tambah / kurang</dd>
-    <dt>A</dt><dd>tahan untuk afterburner, pilih di menu</dd>
-    <dt>LB / RB</dt><dd>belok ekor, dan setir di landasan. Di menu: ganti pesawat</dd>
-    <dt>B / X / Y</dt><dd>rem / roda / ganti kamera</dd>
-    <dt>Tekan stik kanan</dt><dd>sayap F-14: otomatis, dilipat, dibuka</dd>
-    <dt>View / Menu</dt><dd>ulang / menu</dd>
-  </dl>
-  <h2>Lepas landas</h2>
-  <p>Tahan Spasi, tunggu 260 km/j, tahan W sebentar, lalu tekan G. Di controller: tahan A, stik kiri ke atas, lalu X.</p>
+  <div id="info">
+  <div><h2>Kontrol</h2>
+  <table>
+    <tr><th></th><td>Keyboard</td><td>Xbox</td></tr>
+    <tr><th>Hidung naik / turun</th><td>W / S, panah atas / bawah</td><td>Stik kiri atas / bawah</td></tr>
+    <tr><th>Miring kiri / kanan</th><td>A / D, panah kiri / kanan</td><td>Stik kiri ke samping</td></tr>
+    <tr><th>Belok ekor, setir di landasan</th><td>Q / E</td><td>LB / RB</td></tr>
+    <tr><th>Gas tambah / kurang</th><td>X / Z</td><td>RT / LT</td></tr>
+    <tr><th>Afterburner</th><td>tahan Spasi</td><td>tahan A</td></tr>
+    <tr><th>Rem</th><td>tahan B</td><td>tahan B</td></tr>
+    <tr><th>Roda naik / turun</th><td>G</td><td>X</td></tr>
+    <tr><th>Sayap F-14: otomatis, dilipat, dibuka</th><td>F</td><td>tekan stik kanan</td></tr>
+    <tr><th>Ganti kamera</th><td>C</td><td>Y</td></tr>
+    <tr><th>Lihat sekeliling</th><td>klik dan geser mouse</td><td>Stik kanan</td></tr>
+    <tr><th>Kamera dekat / jauh</th><td>roda mouse</td><td>-</td></tr>
+    <tr><th>Ulang dari awal</th><td>R</td><td>View</td></tr>
+    <tr><th>Kembali ke menu</th><td>Esc</td><td>Menu</td></tr>
+    <tr><th>Bantuan, game berhenti dulu</th><td>H</td><td>D-pad atas</td></tr>
+    <tr><th>Pilih tempat di menu</th><td>klik</td><td>D-pad, lalu A</td></tr>
+    <tr><th>Pilih pesawat di menu</th><td>klik</td><td>LB / RB</td></tr>
+    <tr><th>Suara</th><td>M</td><td>-</td></tr>
+    <tr><th>Mutu gambar</th><td>V</td><td>-</td></tr>
+    <tr><th>Layar penuh (aplikasi)</th><td>F11</td><td>-</td></tr>
+  </table></div>
+  <div><h2>Lepas landas</h2>
+  <p>Tahan Spasi (A di controller) dan tunggu 260 km/j. Tahan W (stik kiri ke atas) sebentar sampai terangkat, lalu tekan G (X) untuk melipat roda.</p>
+  <h2>Belok</h2>
+  <p>Miringkan jet dengan A / D, lalu tahan W supaya berbelok. Jet tidak kembali datar sendiri, jadi miringkan balik sesudahnya.</p>
   <h2>Mendarat</h2>
-  <p>Roda turun, 260 sampai 300 km/j, hidung sedikit naik, turun pelan. Sesudah menyentuh tanah, tahan Z dan B (controller: LT dan B).</p>
+  <p>Roda turun, 260 sampai 300 km/j, sayap datar, hidung sedikit naik. Turun pelan: lebih dari 7 m/s waktu menyentuh tanah berarti nabrak. Sesudah menyentuh tanah, tahan Z dan B (LT dan B).</p>
+  <h2>Kalau muncul STALL</h2>
+  <p>Jet terlalu pelan atau hidung terlalu tinggi. Turunkan hidung dan tambah gas.</p>
+  <h2>Membaca layar</h2>
+  <p>Kiri: kecepatan, Mach, dan beban G. Kanan: tinggi dari laut, tinggi dari tanah, dan laju naik atau turun. Atas: arah (U, T, S, B). Lingkaran kecil di tengah: ke mana jet sebenarnya bergerak. Kiri bawah: gas dan roda.</p></div>
+  </div>
 </section>
+<section id="help" hidden><h1>Bantuan</h1><p>Game berhenti dulu. Tekan H atau Esc (D-pad atas di controller) untuk lanjut terbang.</p></section>
 <section id="crash" hidden><h1>Nabrak</h1><p id="why"></p><button id="again">Ulangi dari titik awal</button></section>
 
 <script>window.CESIUM_BASE_URL='https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/'</script>
@@ -333,7 +341,7 @@ function hud(){
   txt(Math.max(0,Math.round(j.agl-jet.hg))+' m dari tanah',rx,Y+50,'left');txt((j.sink<0?'naik ':'turun ')+Math.abs(j.sink).toFixed(0)+' m/s',rx,Y+70,'left');
   const bw=150,by=h-46;g.strokeRect(24,by,bw,12);g.fillRect(24,by,bw*j.thr,12);if(j.ab>.1){g.fillStyle='#ff7a2f';g.fillRect(24,by,bw*j.ab,12);g.fillStyle='#a8ffc4'}
   txt(j.ab>.1?'Afterburner':'Gas '+Math.round(j.thr*100)+'%',24,by-8,'left');txt(j.gearPos>.9?'Roda turun':j.gearPos<.1?'Roda naik':'Roda bergerak',24+bw+18,by+11,'left');if(jet.lipat)txt(`Sayap ${['otomatis','dilipat','dibuka'][j.wing]}, ${Math.round(20+j.sweep*jet.lipat/rad)}°`,24+bw+18,by-8,'left');
-  F(14);txt(`${Math.round(fps)} fps, mutu ${QUAL[qual][0].toLowerCase()} (V)`,24,28,'left');F(15);
+  F(14);txt(`${Math.round(fps)} fps, mutu ${QUAL[qual][0].toLowerCase()} (V)`,24,28,'left');txt(`Bantuan: ${padOn?'D-pad atas':'H'}`,24,48,'left');F(15);
   const dx=(RA[0]-lon)*KX,dy=(RA[1]-lat)*KY,ds=Math.hypot(dx,dy);
   if(ds<8e4&&!j.ground)txt(`Halim ${(ds/1000).toFixed(1)} km, arah ${Math.round((Math.atan2(dx,dy)/rad+360)%360)}°`,X,h-44);
   let m='';
@@ -354,6 +362,9 @@ function sound(){
 function noise(){if(!au)return;const j=J,t=au.c.currentTime;au.v.gain.setTargetAtTime(mode=='fly'&&!muted?.12+j.thr*.2+j.ab*.35:0,t,.12);au.f.frequency.setTargetAtTime(250+j.thr*900+j.ab*700+j.V*1.5,t,.1);au.o.frequency.setTargetAtTime(180+j.thr*520,t,.2)}
 
 // ---------- jalan
+{const d=$('info').cloneNode(true);d.removeAttribute('id');d.className='info';$('help').append(d)} // isi bantuan sama dengan di menu
+// mode 'help': fisika diam karena bukan 'fly'
+function help(on){mode=on?'help':'fly';$('help').hidden=!on;$('msg').textContent='';K.clear()}
 // mode 'load': semua diam sampai tanah di layar tajam, lalu frame() mengubahnya jadi 'fly'
 function fly(i){spawn(i);mode='load';since=performance.now();calm=0;$('where').textContent=`Memuat peta: ${PLACES[i][0]}`;view=0;K.clear();$('menu').hidden=true;$('crash').hidden=true;document.activeElement?.blur();sound()}
 function menu(){mode='menu';$('menu').hidden=false;$('crash').hidden=true;$('msg').textContent=''}
@@ -371,6 +382,8 @@ addEventListener('keydown',e=>{
 });
 function act(k){
   if(k=='KeyM')muted=!muted;if(k=='KeyV')setQual((qual+1)%QUAL.length);
+  if(mode=='help'){if(k=='KeyH'||k=='Escape')help(false);return}
+  if(k=='KeyH'&&mode=='fly')return help(true);
   if(k=='Escape'&&mode!='menu')menu();
   if(mode=='menu')return;
   if(k=='KeyR')fly(place);if(k=='KeyC')view=(view+1)%3;if(k=='KeyG'&&!J.ground)J.gear=1-J.gear;if(k=='KeyF'&&jet.lipat)J.wing=(J.wing+1)%3;
@@ -378,22 +391,23 @@ function act(k){
 addEventListener('keyup',e=>K.delete(e.code));addEventListener('blur',()=>K.clear());
 // controller Xbox (tata letak 'standard'). Stik dikuadratkan supaya gerakan kecil halus
 const AXIS0={pitch:0,roll:0,yaw:0,thr:0,ab:0,brake:0};
-let padIn=AXIS0,padOld=[],padOn=false,padLook=false;
+let padIn=AXIS0,padOld=[],padAtas=false,padOn=false,padLook=false;
 function pad(dt){
   const p=[...navigator.getGamepads()].find(p=>p?.mapping=='standard');
   if(!p){padIn=AXIS0;padOld=[];padOn=padLook=false;return}
-  const ax=p.axes.map(x=>{const v=clamp((Math.abs(x)-.15)/.8,0,1);return Math.sign(x)*v*v}),b=p.buttons.map(x=>x.value),now=b.map(x=>x>.5);
+  const ax=p.axes.map(x=>{const v=clamp((Math.abs(x)-.15)/.8,0,1);return Math.sign(x)*v*v}),b=p.buttons.map(x=>x.value),now=b.map(x=>x>.5),naik=now[12]&&!padAtas;padAtas=now[12];
   if(ax[1]<-.1)now[12]=true;if(ax[1]>.1)now[13]=true;if(ax[0]<-.1)now[14]=true;if(ax[0]>.1)now[15]=true; // stik kiri juga memindah pilihan di menu
   const hit=i=>now[i]&&!padOld[i];
   if(now.some(x=>x)||ax.some(x=>x))padOn=true;
   padIn={pitch:-ax[1],roll:ax[0],yaw:b[4]-b[5],thr:b[7]-b[6],ab:b[0]>.5?1:0,brake:b[1]};
   padLook=!!(ax[2]||ax[3]);if(padLook&&mode=='fly'){orbit[0]-=ax[2]*2.5*dt;orbit[1]=clamp(orbit[1]+ax[3]*1.8*dt,-1.2,1.2)}
+  if(mode=='menu'||mode=='help')$(mode).scrollTop+=ax[3]*900*dt; // stik kanan menggulung
   if(mode=='menu'){
     const t=hit(5)-hit(4);if(t&&!$('jets').children[0].disabled){const k=Object.keys(JETS),n=k.length;pick(k[(k.findIndex(x=>JETS[x]==jet)+t+n)%n])}
     const l=[...$('places').children],i=l.indexOf(document.activeElement),to=hit(12)?i-2:hit(13)?(i?i+2:1):hit(14)?i-1:hit(15)?i+1:i; // petak dua kolom, yang pertama selebar dua
     if(i<0){if([0,12,13,14,15].some(hit))l[0].focus()}else if(hit(0))l[i].click();else if(to!=i)l[clamp(to,0,l.length-1)].focus();
   }else if(mode=='crash'&&hit(0))fly(place);
-  else{if(hit(2))act('KeyG');if(hit(3))act('KeyC');if(hit(11))act('KeyF')}
+  else{if(naik)act('KeyH');if(hit(2))act('KeyG');if(hit(3))act('KeyC');if(hit(11))act('KeyF')}
   if(hit(8))act('KeyR');if(hit(9))act('Escape');
   padOld=now;
 }

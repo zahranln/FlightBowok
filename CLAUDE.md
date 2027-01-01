@@ -10,9 +10,9 @@ Simulator jet tempur (F-22, F-14, F-15, F-16, F-18, F-35, MiG-29, Su-57, SR-71) 
 - `src/kokpit.glb`: kokpit semua pesawat, hasil `python jet/build_kokpit.py`. Titik nol = mata pilot. Isi layarnya digambar `layar()` di `game.html` (kanvas 1536x1024, letak petak harus sama dengan `SEL`).
 - `jet/sirip.py`: memotong flap, aileron, dan kemudi ekor tegak jadi node sendiri. Dipanggil otomatis di akhir ketiga skrip build; garis engselnya di `S`.
 - `src/medan/`: bentuk tanah Jawa (36 MB PNG), dibaca lewat `medan://` di `src/main.js`. Hasil `node unduh-medan.js`. Tingkatnya harus sama dengan `up()` di `game.html`.
-- `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `Raptor.html`.
+- `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `FlightBowok.html`.
 
-Jangan baca `Raptor.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
+Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
 
 ## Perintah
 `npm start`, `npm test`, `npm run exe`. Jalankan `npm test` sesudah mengubah fisika.

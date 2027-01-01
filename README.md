@@ -6,7 +6,7 @@ Simulator jet tempur (F-22, F-14, F-15, F-16, F-18, F-35, MiG-29, Su-57, SR-71) 
 npm install
 npm start      # jalankan
 npm test       # uji fisika
-npm run exe    # bikin dist/Raptor-win32-x64/Raptor.exe
+npm run exe    # bikin dist/FlightBowok-win32-x64/FlightBowok.exe
 ```
 
 Butuh Node.js 22 atau lebih baru.

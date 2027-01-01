@@ -6,7 +6,7 @@
     "build": "node rakit.js",
     "start": "node rakit.js && electron build",
     "test": "node rakit.js && node test/run.js",
-    "exe": "node rakit.js && electron-packager build Raptor --platform=win32 --arch=x64 --out=dist --overwrite"
+    "exe": "node rakit.js && electron-packager build FlightBowok --platform=win32 --arch=x64 --out=dist --overwrite"
   },
   "dependencies": {
     "cesium": "1.148.1"

@@ -95,11 +95,12 @@ const N=33,scheme=new C.WebMercatorTilingScheme(),cv=document.createElement('can
 const cx=cv.getContext('2d',{willReadFrequently:true});
 // Server medan lambat dan Chrome cuma membuka 6 koneksi per alamat (makanya dibagi ke 4 alamat bucket yang sama), sedangkan peta baru tampil sesudah medannya ada.
 // Ubin peta cuma butuh 33x33 titik, jadi satu gambar 256 piksel dari 1-3 tingkat di atasnya dibagi ke banyak ubin.
-const AWS=['s3.amazonaws.com/elevation-tiles-prod','s3.us-east-1.amazonaws.com/elevation-tiles-prod','elevation-tiles-prod.s3.amazonaws.com','elevation-tiles-prod.s3.us-east-1.amazonaws.com'];
+const APP=navigator.userAgent.includes('Electron'),AWS=['s3.amazonaws.com/elevation-tiles-prod','s3.us-east-1.amazonaws.com/elevation-tiles-prod','elevation-tiles-prod.s3.amazonaws.com','elevation-tiles-prod.s3.us-east-1.amazonaws.com'];
 const up=z=>z<2?0:(z-2)%3+1,pics=new Map(); // gambar yang dipakai cuma tingkat 0, 1, 4, 7, 10, 13
 function picture(x,y,z){
   const k=`${z}/${x}/${y}`,p=pics.get(k)??(async()=>{
-    const get=()=>fetch(`https://${AWS[(x+2*y)%4]}/terrarium/${k}.png`),r=await get().catch(get); // putus sekali, coba lagi
+    let r=APP&&await fetch(`medan://pc/${k}.png`).catch(()=>0); // medan Jawa ikut disimpan di aplikasi
+    if(r?.status!=200){const get=()=>fetch(`https://${AWS[(x+2*y)%4]}/terrarium/${k}.png`);r=await get().catch(get)} // putus sekali, coba lagi
     if(!r.ok)throw Error('medan '+r.status);
     const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'});cx.drawImage(b,0,0);
     const d=cx.getImageData(0,0,256,256).data,o=new Float32Array(65536);
@@ -332,7 +333,7 @@ function sim(t){const c=input();const n=Math.ceil(t/.01);J.gh=groundAt(J.p,J.gh)
 const QUAL=[['Tinggi',1,2,4,false,2048],['Sedang',1,2.7,1,true,1024],['Ringan',.8,4,1,true,0],['Kentang',.6,6,1,false,0]];
 let qual,fps=60;
 function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;G.maximumScreenSpaceError=e;S.msaaSamples=m;S.postProcessStages.fxaa.enabled=f;if(sh){S.shadowMap.size=sh;S.shadowMap.softShadows=i==0}slow=0;fps=60}
-let last=performance.now(),slow=0;setQual(navigator.userAgent.includes('Electron')?0:1); // versi aplikasi jalan di GPU kencang
+let last=performance.now(),slow=0;setQual(APP?0:1); // versi aplikasi jalan di GPU kencang
 function frame(){
   const now=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
   if(mode=='fly'){sim(dt);

@@ -116,4 +116,13 @@ await new Promise(r=>setTimeout(r,300));ok('sayap F-14 di layar: dua-duanya ke b
 G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(11);run(6,{},gr);ok('tekan stik kanan: sayap dilipat',G.J.wing==1&&G.J.sweep>.99,'');G.K.clear();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));run(6,{},gr);ok('F: sayap dibuka',G.J.wing==2&&G.J.sweep<.01,'');
 await G.pick(Object.keys(G.JETS).at(-1));G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(9);tekan(5);await new Promise(r=>setTimeout(r,500));ok('RB di menu ganti pesawat',G.jet==G.JETS['F-22'],'');navigator.getGamepads=asli;
 for(const k in G.JETS){await G.pick(k);ok('kredit '+k,document.getElementById('oleh').textContent==(G.JETS[k].oleh?.[0]??'bohmerang')&&document.getElementById('lisensi').href.startsWith('https://'),document.getElementById('lisensi').textContent)}
+// koordinat dari Google Maps
+await G.pick('F-22');
+{const dekat=(s,a,b)=>{const c=G.coord(s);return c&&Math.abs(c[0]-a)<1e-3&&Math.abs(c[1]-b)<1e-3},$=i=>document.getElementById(i);
+ok('koordinat: angka, derajat, dan alamat Google Maps',dekat('-7.6079, 110.2038',-7.6079,110.2038)&&dekat('(-7.6079,110.2038)',-7.6079,110.2038)&&dekat('7°36\'28.4"S 110°12\'13.7"E',-7.6079,110.2038)
+ &&dekat('https://www.google.com/maps/@-7.6079,110.2038,17z',-7.6079,110.2038)&&dekat('https://www.google.com/maps/place/Borobudur/@-7.61,110.19,15z/data=!4m6!3d-7.6079!4d110.2038',-7.6079,110.2038),'');
+ok('koordinat ngawur ditolak',['','borobudur','95, 10','10, 200','https://maps.app.goo.gl/abc'].every(s=>!G.coord(s)),'');
+dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));const m=G.malam;$('coord').value='-7.5407, 110.4457';$('coord').dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN',bubbles:true}));ok('mengetik koordinat tidak menekan tombol game',G.malam==m&&!G.K.has('KeyN'),'');
+$('find').querySelector('button').click();for(let i=0;G.mode=='menu'&&i<100;i++)await new Promise(r=>setTimeout(r,100));
+const P=G.geo(G.J.p),la=P.latitude*57.29578;ok('terbang ke Merapi lewat koordinat',G.mode!='menu'&&Math.abs(la+7.5767)<.01&&P.height>3200&&P.height<3800,G.mode+' '+la.toFixed(4)+' '+P.height.toFixed(0)+' '+$('found').textContent)}
 return R})()

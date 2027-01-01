@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Raptor 1:1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;600;800&display=swap">
+<style>
+:root{--hud:#a8ffc4;--ink:#f3f6f4;--panel:#10181de8;--hot:#ff7a2f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1216;color:var(--ink);font:16px/1.45 "Saira Semi Condensed","Arial Narrow",sans-serif}
+#globe,#hud{position:absolute;inset:0;width:100%;height:100%}
+#hud{pointer-events:none}
+#credit{position:absolute;right:8px;bottom:4px;font-size:12px;display:flex;align-items:center;gap:8px;text-shadow:0 0 3px #000,0 0 3px #000}#credit a{color:inherit}#cz{position:static!important;flex:none;display:flex!important;white-space:nowrap}#cz>*{position:static!important}#cz img{height:20px;vertical-align:middle}
+#menu{position:absolute;inset:0 auto 0 0;width:min(430px,100%);padding:28px 26px;background:var(--panel);overflow:auto}
+h1{font-size:44px;line-height:1;margin:0 0 6px;font-weight:800}
+h2{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 10px}
+button{font:inherit;color:var(--ink);background:#22313a;border:0;border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;text-align:left}
+button:hover{background:#31454f}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button:disabled{opacity:.45;cursor:wait}
+#places{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
+#places button:first-child{grid-column:1/-1;background:var(--hot);color:#1a0b02}#places button:first-child span{color:#3b1a05}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-weight:600;color:var(--hud)}dd{margin:0}
+#msg{position:absolute;left:50%;top:78%;transform:translateX(-50%);text-align:center;font-size:20px;font-weight:600;text-shadow:0 1px 6px #000;pointer-events:none;width:min(90vw,640px)}
+#crash{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#4a1206cc;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="globe"></div>
+<canvas id="hud"></canvas>
+<div id="msg" role="status"></div>
+<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). F-22: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
+<section id="menu">
+  <h1>Raptor 1:1</h1>
+  <p id="load">Menyiapkan bumi dan pesawat...</p>
+  <div id="places"></div>
+  <h2>Kontrol</h2>
+  <dl>
+    <dt>S / W</dt><dd>hidung naik / turun</dd>
+    <dt>A / D</dt><dd>miring kiri / kanan</dd>
+    <dt>Q / E</dt><dd>belok ekor, dan setir di landasan</dd>
+    <dt>X / Z</dt><dd>gas tambah / kurang</dd>
+    <dt>Spasi</dt><dd>tahan untuk afterburner</dd>
+    <dt>B</dt><dd>rem</dd>
+    <dt>G</dt><dd>roda</dd>
+    <dt>C</dt><dd>ganti kamera, geser mouse untuk melihat sekeliling</dd>
+    <dt>R / Esc</dt><dd>ulang / menu</dd>
+    <dt>M / V</dt><dd>suara / mutu gambar</dd>
+  </dl>
+  <h2>Lepas landas</h2>
+  <p>Tahan Spasi, tunggu 260 km/j, tahan S sebentar, lalu tekan G.</p>
+  <h2>Mendarat</h2>
+  <p>Roda turun, 260 sampai 300 km/j, hidung sedikit naik, turun pelan. Sesudah menyentuh tanah, tahan Z dan B.</p>
+</section>
+<section id="crash" hidden><h1>Nabrak</h1><p id="why"></p><button id="again">Ulangi dari titik awal</button></section>
+
+<script>window.CESIUM_BASE_URL='https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/'</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+if(!window.Cesium){$('load').textContent='Peta gagal dimuat. Cek internet, lalu muat ulang halaman.';throw Error('Cesium tidak termuat')}
+// Dibuka dari file lokal, Chrome memblokir worker dari CDN dan importScripts blob.
+// Jadi pakai worker yang sudah tertanam di Cesium.js, isinya disalin langsung ke skrip worker.
+if(location.protocol=='file:'){
+  Cesium.TaskProcessor._workerModulePrefix=new URL('Workers',location.href).href;
+  const B=window.Blob;let src='';
+  window.Blob=class extends B{constructor(p=[],o){
+    if(typeof p[0]=='string'){if(p[0].startsWith('var CesiumWorkers='))src=p[0];else if(src&&p[0].includes('CesiumWorkers['))p=[p[0].replace(/importScripts\([^)]*\);/,()=>src+';')]}
+    super(p,o)}};
+}
+const C=Cesium,rad=Math.PI/180,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+ cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(...a),norm=a=>mul(a,1/(len(a)||1)),
+ rot=(v,k,t)=>add(add(mul(v,Math.cos(t)),cross(k,v),Math.sin(t)),k,dot(k,v)*(1-Math.cos(t)));
+const c3=a=>new C.Cartesian3(...a);
+const geo=p=>C.Cartographic.fromCartesian(c3(p)),ecef=(lon,lat,h)=>{const c=C.Cartesian3.fromDegrees(lon,lat,h);return[c.x,c.y,c.z]};
+const enu=(lon,lat)=>{const l=lon*rad,a=lat*rad;return{e:[-Math.sin(l),Math.cos(l),0],n:[-Math.sin(a)*Math.cos(l),-Math.sin(a)*Math.sin(l),Math.cos(a)],u:[Math.cos(a)*Math.cos(l),Math.cos(a)*Math.sin(l),Math.sin(a)]}};
+
+// ---------- landasan Halim, diukur dari foto satelit
+const px=(x,y)=>[x/2**17*360-180,Math.atan(Math.sinh(Math.PI*(1-2*y/2**17)))/rad];
+const RA=px(104448+368.6/256,67823+308.7/256),RB=px(104457+348.7/256,67819+281/256),RH=26;
+const KX=111320*Math.cos(RA[1]*rad),KY=110574,RV=[(RB[0]-RA[0])*KX,(RB[1]-RA[1])*KY],RL=Math.hypot(...RV),RHDG=Math.atan2(RV[0],RV[1]);
+function runway(lon,lat){ // jarak ke garis tengah dan posisi sepanjang landasan, dalam meter
+  const x=(lon-RA[0])*KX,y=(lat-RA[1])*KY,s=(x*RV[0]+y*RV[1])/RL,t=clamp(s,0,RL);
+  return{d:Math.hypot(x-RV[0]*t/RL,y-RV[1]*t/RL),s};
+}
+
+// ---------- medan: ubin Terrarium (AWS Open Data)
+const N=33,scheme=new C.WebMercatorTilingScheme(),cv=document.createElement('canvas');cv.width=cv.height=256;
+const cx=cv.getContext('2d',{willReadFrequently:true});
+async function heights(x,y,z){
+  const r=await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`);
+  if(!r.ok)throw Error('medan '+r.status);
+  const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'});cx.drawImage(b,0,0);
+  const d=cx.getImageData(0,0,256,256).data,o=new Float32Array(N*N),q=scheme.tileXYToRectangle(x,y,z);
+  const near=z>8&&C.Rectangle.contains(new C.Rectangle(q.west-.01,q.south-.01,q.east+.01,q.north+.01),C.Cartographic.fromDegrees(...RA));
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const k=(Math.round(j/(N-1)*255)*256+Math.round(i/(N-1)*255))*4;
+    let h=Math.max(0,d[k]*256+d[k+1]+d[k+2]/256-32768);
+    if(near){const lon=C.Math.toDegrees(q.west+(q.east-q.west)*i/(N-1)),lat=C.Math.toDegrees(q.north+(q.south-q.north)*j/(N-1));
+      const t=clamp((runway(lon,lat).d-250)/500,0,1);h=RH+(h-RH)*t}
+    o[j*N+i]=h;
+  }
+  return o;
+}
+const terrain=new C.CustomHeightmapTerrainProvider({width:N,height:N,tilingScheme:scheme,callback:heights,credit:'Medan: Terrain Tiles, AWS Open Data / Mapzen'});
+terrain.getTileDataAvailable=(x,y,z)=>z<=15;
+
+const W=new C.CesiumWidget('globe',{baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({
+  url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',maximumLevel:18,
+  credit:'Citra: Esri, Maxar, Earthstar Geographics'})),terrainProvider:terrain,creditContainer:'cz',msaaSamples:1,shouldAnimate:false});
+const S=W.scene,G=S.globe,cam=S.camera;
+S.screenSpaceCameraController.enableInputs=false;G.depthTestAgainstTerrain=true;cam.frustum.near=.5;
+S.shadowMap.maximumDistance=120;S.shadowMap.darkness=.45;G.shadows=C.ShadowMode.RECEIVE_ONLY;
+
+// ---------- tempat mulai: nama, keterangan, lon, lat, tinggi (m), arah (derajat)
+const PLACES=[
+ ['Lepas landas dari Halim','Mulai di ujung landasan 06',0,0,0,0],
+ ['Pendekatan Halim','10 km dari landasan, roda turun',0,0,0,0],
+ ['Monas','Jakarta dari 700 m',106.8272,-6.215,700,0],
+ ['Bromo','Kaldera dan Semeru',112.955,-7.86,3300,180],
+ ['Rinjani','Danau Segara Anak',116.36,-8.33,3700,150],
+ ['Danau Toba','Pulau Samosir',98.72,2.42,2200,60],
+ ['Everest','Atap dunia',86.86,27.86,8200,55],
+ ['Grand Canyon','Terbang di dalam ngarai',-112.20,36.20,2000,120],
+];
+const HG=2.04; // HG: tinggi titik berat dari tanah saat roda turun
+let J=null,place=0,mode='menu',view=0,model=null,muted=false;
+function spawn(i){
+  place=i;let[, ,lon,lat,h,hd]=PLACES[i],v=230,gear=0,thr=.45;hd*=rad;
+  if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+HG;hd=RHDG;v=0;gear=1;thr=0}
+  if(i==1){lon=RA[0]-Math.sin(RHDG)*1e4/KX;lat=RA[1]-Math.cos(RHDG)*1e4/KY;h=RH+560;hd=RHDG;v=90;gear=1;thr=.35}
+  const{e,n,u}=enu(lon,lat),f=add(mul(e,Math.sin(hd)),n,Math.cos(hd));
+  J={p:ecef(lon,lat,h),v:mul(f,v),f,u,q:0,r:0,y:0,thr,ab:0,gear,gearPos:gear,ground:i==0,g:1,a:0,V:v,gh:RH,sink:0,t:0,h,agl:h-RH,mach:0};
+  // 9 pagi waktu setempat, supaya terangnya selalu pas
+  const d=C.JulianDate.fromIso8601('2027-01-01T09:00:00Z');W.clock.currentTime=C.JulianDate.addSeconds(d,-lon/15*3600,d);
+  camF=f;camU=u;orbit=[0,0];
+}
+const K=new Set();
+const key=(...k)=>k.some(x=>K.has(x))?1:0;
+
+// ---------- fisika. Laju putar dikendalikan komputer terbang, gaya tetap dihitung sungguhan
+function step(j,c,dt,ground){
+  const P=geo(j.p),h=P.height,{u:U}=enu(P.longitude/rad,P.latitude/rad),rho=1.225*Math.exp(-h/8600),V=len(j.v),mach=V/Math.max(295,340-h*.0041);
+  const L=cross(j.u,j.f); // kiri
+  const vf=dot(j.v,j.f),vu=dot(j.v,j.u),vl=dot(j.v,L);
+  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.atan2(vl,Math.max(1,vf)):0,Q=.5*rho*V*V,A=78,m=27000;
+  const flap=j.gearPos*.35,as=.45;
+  let CL=(a>=0?Math.min(a,as):Math.max(a,-as))*3.7+flap;if(Math.abs(a)>as)CL*=Math.max(.35,1-(Math.abs(a)-as)*1.4);
+  const wave=.03*clamp((mach-.9)/.2,0,1),CD=.019+.115*CL*CL+wave+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as):0);
+  const vd=V>.5?mul(j.v,1/V):j.f,ld=norm(cross(vd,L));
+  j.thr=clamp(j.thr+c.thr*.45*dt,0,1);j.ab+=((c.ab&&j.thr>.5?1:0)-j.ab)*Math.min(1,dt*3);if(c.ab)j.thr=Math.min(1,j.thr+dt*.8);
+  const thrust=(j.thr*232e3+j.ab*90e3)*Math.pow(rho/1.225,.7);
+  let F=mul(j.f,thrust);F=add(F,vd,-Q*A*CD);F=add(F,ld,Q*A*CL);F=add(F,L,-Q*A*1.1*b);
+  j.g=dot(F,j.u)/(m*9.81);F=add(F,U,-m*9.81);
+  // putaran
+  const au=clamp(Q/4500,0,1),gmax=Math.max(.12,Math.min(1.05,8*9.81/Math.max(V,40)));
+  let q=c.pitch*(c.pitch>0?gmax:gmax*.45)*au;
+  if(q>0)q*=clamp((.5-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
+  if(!j.ground){q-=Math.max(0,a-.42)*2.5;if(V<65)q-=(65-V)*.012*Math.max(0,dot(j.f,U)+.3)}
+  // stik dilepas: komputer terbang menjaga arah lintasan (naik, datar, atau turun) yang terakhir
+  const gam=V>5?Math.asin(clamp(dot(j.v,U)/V,-1,1)):0,up=dot(j.u,U);
+  if(c.pitch||j.ground||Math.abs(j.q)>.12||j.hold==null)j.hold=gam;
+  else if(up>.25&&a<.3)q+=clamp((j.hold-gam)*1.1,-.12,.12)*au;
+  const r=c.roll*3.4*au,y=c.yaw*.28*au+b*1.6*au;
+  j.q+=(q-j.q)*Math.min(1,dt*6);j.r+=(r-j.r)*Math.min(1,dt*7);j.y+=(y-j.y)*Math.min(1,dt*5);
+  if(!j.ground){
+    let f=rot(j.f,L,-j.q*dt),u=rot(j.u,L,-j.q*dt);u=rot(u,f,j.r*dt);f=rot(f,u,j.y*dt);
+    j.f=norm(f);j.u=norm(add(u,j.f,-dot(u,j.f)));
+  }
+  j.v=add(j.v,F,dt/m);
+  j.a=a;j.V=len(j.v);j.mach=mach;j.h=h;j.agl=h-ground;j.sink=-dot(j.v,U);j.gh=ground;
+  j.gearPos+=clamp(j.gear-j.gearPos,-dt*.6,dt*.6);
+  // tanah
+  let hf=norm(add(j.f,U,-dot(j.f,U)));const lh=cross(U,hf);
+  if(j.ground){
+    let pit=Math.asin(clamp(dot(j.f,U),-1,1));
+    pit=clamp(pit+(j.q-.09*(1-clamp((c.pitch>0?V:0)/62,0,1)))*dt,0,12*rad);
+    hf=norm(rot(hf,U,(c.yaw+c.roll*.6)*clamp(V/6,0,1)*.55/(1+V/14)*dt));
+    let v=add(j.v,U,-Math.min(0,dot(j.v,U)));
+    const l2=cross(U,hf);v=add(v,l2,-dot(v,l2)*Math.min(1,dt*8));
+    const s=len(v),dec=(.25+c.brake*6.5)*dt+(j.thr<.02&&s<1?.1:0);v=s>dec?mul(v,1-dec/s):[0,0,0];
+    j.v=v;j.f=add(mul(hf,Math.cos(pit)),U,Math.sin(pit));j.u=add(mul(U,Math.cos(pit)),hf,-Math.sin(pit));
+    if(dot(j.v,U)>.6||h-ground>HG+1)j.ground=false;else j.p=add(j.p,U,ground+HG-h);
+    j.V=len(j.v);if(j.gearPos<.5)return'Rodanya ditarik waktu masih di tanah.';
+  }else if(h-ground<(j.gearPos>.9?HG:1)){
+    const bank=Math.abs(dot(L,U)),pit=dot(j.f,U);
+    if(j.gearPos<.9)return'Menyentuh tanah tanpa roda.';
+    if(j.sink>7)return`Turun terlalu cepat: ${j.sink.toFixed(1)} m/s. Batasnya 7.`;
+    if(bank>.3)return'Sayap terlalu miring waktu menyentuh tanah.';
+    if(pit<-.06)return'Hidung menukik waktu menyentuh tanah.';
+    j.touch=j.sink;j.ground=true;j.q=j.r=j.y=0;
+  }
+  j.p=add(j.p,j.v,dt);j.t+=dt;
+}
+function groundAt(p,last){
+  const g=geo(p),r=runway(g.longitude/rad,g.latitude/rad);
+  if(r.d<240)return RH;
+  return G.getHeight(g)??last;
+}
+
+// ---------- kamera
+let camF,camU,orbit=[0,0],zoom=1,drag=null;
+$('globe').addEventListener('pointerdown',e=>drag=[e.clientX,e.clientY]);
+addEventListener('pointerup',()=>drag=null);
+addEventListener('pointermove',e=>{if(!drag)return;orbit[0]-=(e.clientX-drag[0])*.006;orbit[1]=clamp(orbit[1]+(e.clientY-drag[1])*.005,-1.2,1.2);drag=[e.clientX,e.clientY]});
+$('globe').addEventListener('wheel',e=>zoom=clamp(zoom*(1+e.deltaY*.001),.5,4),{passive:true});
+function camera(dt,now){
+  const j=J,s=mode=='menu'?1:Math.min(1,dt*5);
+  if(!drag&&mode=='fly')orbit=orbit.map(x=>x*Math.exp(-dt*1.2));
+  camF=norm(add(mul(camF,1-s),j.f,s));camU=norm(add(mul(camU,1-s),j.u,s));camU=norm(add(camU,camF,-dot(camU,camF)));
+  const U=enu(...(g=>[g.longitude/rad,g.latitude/rad])(geo(j.p))).u;
+  let f=camF,u=camU,pos,yaw=orbit[0],pitch=orbit[1];
+  if(mode=='menu'){yaw=now*.00012+2.4;pitch=.05;f=norm(add(j.f,U,-dot(j.f,U)));u=U}
+  if(view==1&&mode!='menu'){f=j.f;u=j.u;f=rot(f,u,yaw);f=rot(f,cross(u,f),pitch);u=norm(add(j.u,f,-dot(j.u,f)));pos=add(add(j.p,j.f,7.75),j.u,1.13)}
+  else{
+    f=rot(f,u,yaw);const l=cross(u,f);f=rot(f,l,pitch);u=cross(f,l);
+    const far=(view==2?46:21)*zoom*(1+j.ab*.12);
+    pos=add(add(j.p,f,-far),u,far*.2);
+    const g=geo(pos),gh=groundAt(pos,j.gh);if(g.height<gh+1.2)pos=add(pos,U,gh+1.2-g.height);
+    f=norm(add(add(j.p,u,far*.075),pos,-1));u=norm(add(u,f,-dot(u,f)));
+  }
+  if(mode=='fly'){const k=(j.ab*.0011+clamp(Math.abs(j.g)-4,0,5)*.0006+(j.ground?Math.min(j.V,80)*.000012:0));f=norm(add(add(f,u,(Math.random()-.5)*k),cross(u,f),(Math.random()-.5)*k))}
+  cam.frustum.fov=(62+clamp(j.V/400,0,1)*14+j.ab*4)*rad;
+  cam.setView({destination:c3(pos),orientation:{direction:c3(f),up:c3(u)}});
+}
+const M=new C.Matrix4(),nodes={};
+function pose(now){
+  const j=J,l=cross(j.u,j.f),p=j.p;
+  C.Matrix4.fromArray([...j.f,0,...l,0,...j.u,0,...p,1],0,model.modelMatrix);
+  const el=(k,ang,x)=>nodes[k].matrix=C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationX(ang),new C.Cartesian3(x,.07,-4.9));
+  el('stabL',clamp(j.q*.45+j.r*.07,-.4,.4),1.9);el('stabR',clamp(j.q*.45-j.r*.07,-.4,.4),-1.9);
+  const fl=j.ab*(.85+.15*Math.sin(now*.05)+.1*Math.random());
+  for(const[k,x]of[['flameL',.62],['flameR',-.62]]){nodes[k].show=j.ab>.04;nodes[k].matrix=C.Matrix4.fromTranslationRotationScale(new C.TranslationRotationScale(new C.Cartesian3(x,.1,-5),C.Quaternion.IDENTITY,new C.Cartesian3(.7+.3*j.ab,.7+.3*j.ab,Math.max(.05,fl))))}
+  nodes.gearDown.show=j.gearPos>.5;nodes.gearUp.show=j.gearPos<=.5;
+  const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass','body'])nodes[k].show=!ck;
+  S.shadowMap.enabled=QUAL[qual][5]>0&&j.agl<60&&!ck;
+}
+
+// ---------- HUD
+const hc=$('hud'),g=hc.getContext('2d');
+function hud(){
+  const w=innerWidth,h=innerHeight,d=devicePixelRatio;if(hc.width!=w*d||hc.height!=h*d){hc.width=w*d;hc.height=h*d}
+  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(mode!='fly')return;
+  const j=J,P=geo(j.p),lon=P.longitude/rad,lat=P.latitude/rad,{e,n,u:U}=enu(lon,lat),L=cross(j.u,j.f);
+  const pit=Math.asin(clamp(dot(j.f,U),-1,1)),rl=Math.atan2(dot(L,U),dot(j.u,U)),hd=(Math.atan2(dot(j.f,e),dot(j.f,n))/rad+360)%360;
+  g.strokeStyle=g.fillStyle='#a8ffc4';g.lineWidth=1.6;
+  const F=(s,wt=600)=>g.font=`${wt} ${s}px "Saira Semi Condensed","Arial Narrow",sans-serif`,txt=(t,x,y,al='center')=>{g.textAlign=al;g.save();g.strokeStyle='#04140ccc';g.lineWidth=3.5;g.lineJoin='round';g.strokeText(t,x,y);g.restore();g.fillText(t,x,y)};
+  const X=w/2,Y=h*.42,R=Math.min(w*.2,h*.27,230),ppd=R/14;
+  g.save();g.beginPath();g.arc(X,Y,R,0,7);g.clip();g.translate(X,Y);g.rotate(-rl);F(13);
+  for(let a=-90;a<=90;a+=5){const y=(pit/rad-a)*ppd;if(Math.abs(y)>R)continue;const s=a?R*.32:R*.85;
+    g.setLineDash(a<0?[7,5]:[]);g.beginPath();g.moveTo(-s,y);g.lineTo(-R*.13,y);g.moveTo(R*.13,y);g.lineTo(s,y);g.stroke();if(a)txt(a,s+16,y+4)}
+  g.setLineDash([]);g.restore();
+  g.beginPath();g.moveTo(X-16,Y);g.lineTo(X-6,Y);g.lineTo(X,Y+6);g.lineTo(X+6,Y);g.lineTo(X+16,Y);g.stroke();
+  if(j.V>15){const y=clamp(j.a/rad*ppd,-R,R);g.beginPath();g.arc(X,Y+y,6,0,7);g.moveTo(X-15,Y+y);g.lineTo(X-6,Y+y);g.moveTo(X+6,Y+y);g.lineTo(X+15,Y+y);g.stroke()}
+  const cw=Math.min(w*.3,340),hy=34;g.save();g.beginPath();g.rect(X-cw/2,0,cw,60);g.clip();F(14);
+  for(let a=Math.floor(hd/10-4)*10;a<hd+40;a+=5){const x=X+(a-hd)*cw/50;g.beginPath();g.moveTo(x,hy+8);g.lineTo(x,hy+(a%10?13:18));g.stroke();if(a%10==0){const t=(a+360)%360;txt({0:'U',90:'T',180:'S',270:'B'}[t]??t,x,hy)}}
+  g.restore();g.beginPath();g.moveTo(X,hy+20);g.lineTo(X-6,hy+30);g.lineTo(X+6,hy+30);g.closePath();g.fill();
+  const lx=X-R-34,rx=X+R+34;
+  F(38,800);txt(Math.round(j.V*3.6),lx,Y+6,'right');txt(Math.round(j.h).toLocaleString('id-ID'),rx,Y+6,'left');
+  F(15);txt('km/j',lx,Y+26,'right');txt('m di atas laut',rx,Y+26,'left');
+  txt('Mach '+j.mach.toFixed(2),lx,Y+50,'right');txt(j.g.toFixed(1)+' G',lx,Y+70,'right');
+  txt(Math.max(0,Math.round(j.agl-HG))+' m dari tanah',rx,Y+50,'left');txt((j.sink<0?'naik ':'turun ')+Math.abs(j.sink).toFixed(0)+' m/s',rx,Y+70,'left');
+  const bw=150,by=h-46;g.strokeRect(24,by,bw,12);g.fillRect(24,by,bw*j.thr,12);if(j.ab>.1){g.fillStyle='#ff7a2f';g.fillRect(24,by,bw*j.ab,12);g.fillStyle='#a8ffc4'}
+  txt(j.ab>.1?'Afterburner':'Gas '+Math.round(j.thr*100)+'%',24,by-8,'left');txt(j.gearPos>.9?'Roda turun':j.gearPos<.1?'Roda naik':'Roda bergerak',24+bw+18,by+11,'left');
+  F(14);txt(`${Math.round(fps)} fps, mutu ${QUAL[qual][0].toLowerCase()} (V)`,24,28,'left');F(15);
+  const dx=(RA[0]-lon)*KX,dy=(RA[1]-lat)*KY,ds=Math.hypot(dx,dy);
+  if(ds<8e4&&!j.ground)txt(`Halim ${(ds/1000).toFixed(1)} km, arah ${Math.round((Math.atan2(dx,dy)/rad+360)%360)}°`,X,h-44);
+  let m='';
+  if(!j.ground){if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';else if(j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';
+    else if(j.touch==null&&place==0&&j.gear&&j.agl>15)m='Tekan G untuk melipat roda'}
+  else if(j.touch!=null)m=j.V<1?`Mendarat mulus. Sentuhan ${j.touch.toFixed(1)} m/s.`:'Rem: tahan Z dan B';
+  else if(j.V<1&&j.thr<.05)m='Tahan Spasi untuk lepas landas';else if(j.V>70)m='Tarik S pelan';
+  if($('msg').textContent!=m)$('msg').textContent=m;
+}
+
+// ---------- suara mesin
+let au=null;
+function sound(){
+  if(au)return;try{const c=new AudioContext(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.96+(Math.random()*2-1)*.04;d[i]=l*6}
+  const s=c.createBufferSource();s.buffer=b;s.loop=true;const f=c.createBiquadFilter();f.type='lowpass';const v=c.createGain();v.gain.value=0;s.connect(f).connect(v);
+  const o=c.createOscillator();o.type='sawtooth';const ov=c.createGain();ov.gain.value=.012;o.connect(ov).connect(v);v.connect(c.destination);s.start();o.start();au={c,f,v,o}}catch{}
+}
+function noise(){if(!au)return;const j=J,t=au.c.currentTime;au.v.gain.setTargetAtTime(mode=='fly'&&!muted?.12+j.thr*.2+j.ab*.35:0,t,.12);au.f.frequency.setTargetAtTime(250+j.thr*900+j.ab*700+j.V*1.5,t,.1);au.o.frequency.setTargetAtTime(180+j.thr*520,t,.2)}
+
+// ---------- jalan
+function fly(i){spawn(i);mode='fly';view=0;K.clear();$('menu').hidden=true;$('crash').hidden=true;document.activeElement?.blur();sound()}
+function menu(){mode='menu';$('menu').hidden=false;$('crash').hidden=true;$('msg').textContent=''}
+function crash(w){mode='crash';$('why').textContent=w;$('crash').hidden=false;$('msg').textContent='';$('again').focus()}
+$('places').innerHTML=PLACES.map((p,i)=>`<button data-i="${i}" disabled><b>${p[0]}</b><span>${p[1]}</span></button>`).join('');
+$('places').onclick=e=>{const b=e.target.closest('button');if(b)fly(+b.dataset.i)};$('again').onclick=()=>fly(place);
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.code;
+  if(mode=='fly'&&/^(Space|Arrow)/.test(k))e.preventDefault();
+  if(e.repeat)return;K.add(k);
+  if(k=='KeyM')muted=!muted;if(k=='KeyV')setQual((qual+1)%QUAL.length);
+  if(k=='Escape'&&mode!='menu')menu();
+  if(mode=='menu')return;
+  if(k=='KeyR')fly(place);if(k=='KeyC')view=(view+1)%3;if(k=='KeyG'&&!J.ground)J.gear=1-J.gear;
+});
+addEventListener('keyup',e=>K.delete(e.code));addEventListener('blur',()=>K.clear());
+const input=()=>({pitch:key('KeyS','ArrowDown')-key('KeyW','ArrowUp'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB')});
+function sim(t){const c=input();const n=Math.ceil(t/.01);J.gh=groundAt(J.p,J.gh);for(let i=0;i<n;i++){const w=step(J,c,t/n,J.gh);if(w){crash(w);return}}}
+// mutu: nama, skala resolusi, kasar peta, msaa, fxaa, ukuran bayangan (0 = mati)
+const QUAL=[['Tinggi',1,2,4,false,2048],['Sedang',1,2.7,1,true,1024],['Ringan',.8,4,1,true,0],['Kentang',.6,6,1,false,0]];
+let qual,fps=60;
+function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;G.maximumScreenSpaceError=e;S.msaaSamples=m;S.postProcessStages.fxaa.enabled=f;if(sh){S.shadowMap.size=sh;S.shadowMap.softShadows=i==0}slow=0;fps=60}
+let last=performance.now(),slow=0;setQual(navigator.userAgent.includes('Electron')?0:1); // versi aplikasi jalan di GPU kencang
+function frame(){
+  const now=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+  if(mode=='fly'){sim(dt);
+    // laptop ngos-ngosan: turunkan mutu satu tingkat tiap 2 detik lambat, lewati masa muat peta di awal
+    if(raw<.5){fps+=(1/Math.max(raw,.001)-fps)*.05;slow=J.t>3&&fps<40?slow+raw:0;if(slow>2&&qual<QUAL.length-1)setQual(qual+1)}
+  }
+  pose(now);camera(dt,now);hud();noise();
+}
+spawn(0);
+window.game={get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
+(async()=>{
+  try{
+    const b=Uint8Array.from(atob($('jet').textContent.trim()),c=>c.charCodeAt(0));
+    model=await C.Model.fromGltfAsync({gltf:b,shadows:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z});
+    model.imageBasedLighting.imageBasedLightingFactor=new C.Cartesian2(1.7,1.7);
+    S.primitives.add(model);
+    model.readyEvent.addEventListener(()=>{
+      for(const k of['body','stabL','stabR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR'])nodes[k]=model.getNode(k);
+      S.preUpdate.addEventListener(frame);$('load').textContent='Skala asli. Pilih tempat mulai.';document.querySelectorAll('#places button').forEach(b=>b.disabled=false);window.game.ready=true;
+    });
+  }catch(e){$('load').textContent='Pesawat gagal dimuat: '+e.message;console.error(e)}
+})();
+}
+</script>
+</body>
+</html>

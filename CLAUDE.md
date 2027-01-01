@@ -1,0 +1,23 @@
+# FlightBowok
+
+Simulator F-22 di bumi skala 1:1 (CesiumJS + Electron). Bahasa di layar dan komentar: Indonesia santai.
+
+## Peta file
+- `src/game.html`: seluruh game (HUD, fisika, kamera, medan, suara, menu).
+- `src/main.js`: jendela Electron, minta GPU kencang, mode `--uji`.
+- `src/jet.glb`: model jadi. Jangan diedit tangan, hasil `python jet/build_jet.py` (butuh numpy, scipy, pillow).
+- `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `Raptor.html`.
+
+Jangan baca `Raptor.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
+
+## Perintah
+`npm start`, `npm test`, `npm run exe`. Jalankan `npm test` sesudah mengubah fisika.
+
+## Yang gampang bikin salah
+- Vektor pesawat di koordinat ECEF: `f` depan, `u` atas, kiri = `cross(u,f)`. Satuan SI.
+- Node di `jet.glb`: body, stabL, stabR, nozzle, canopy, cockpit, glass, gearUp, gearDown, flameL, flameR. Hidung ke +Z, atas +Y.
+- Landasan Halim diukur dari foto satelit dan medan di sekitarnya diratakan di `heights()`. `groundAt()` harus memakai tinggi yang sama (`RH`).
+- Blok `location.protocol=='file:'` memperbaiki worker Cesium yang diblokir Chrome. Kalau dihapus, bumi tidak muncul.
+- Ganti versi Cesium: ubah di `package.json` dan tiga alamat CDN di `src/game.html`.
+- Kredit bohmerang, Esri, dan Mapzen di layar wajib tetap ada.
+- Jangan bikin `build.js` di akar repo: Electron akan menjalankannya sebagai ganti folder `build/`.

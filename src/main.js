@@ -3,9 +3,9 @@ app.commandLine.appendSwitch('force_high_performance_gpu'); // laptop dua GPU: p
 Menu.setApplicationMenu(null);
 protocol.registerSchemesAsPrivileged([{scheme:'medan',privileges:{supportFetchAPI:true,corsEnabled:true}}]);
 app.whenReady().then(()=>{
-  // medan Jawa yang ikut disimpan; 204 = tidak ada di sini, game mengambilnya dari internet
+  // model pesawat, dan medan Jawa yang ikut disimpan; 204 = tidak ada di sini, game mengambilnya dari internet
   protocol.handle('medan',async({url})=>{
-    const k=new URL(url).pathname,h={'access-control-allow-origin':'*'},b=/^(\/\d+){3}\.png$/.test(k)&&await fs.promises.readFile(__dirname+'/medan'+k).catch(()=>null);
+    const k=new URL(url).pathname,h={'access-control-allow-origin':'*'},b=(/^(\/\d+){3}\.png$/.test(k)&&await fs.promises.readFile(__dirname+'/medan'+k).catch(()=>null))||(/^\/\w+\.glb$/.test(k)&&await fs.promises.readFile(__dirname+k).catch(()=>null));
     return new Response(b||null,{status:b?200:204,headers:h});
   });
   const cek=process.argv.includes('--uji'); // uji: tanpa jendela dan tanpa suara, jangan mengganggu yang punya PC

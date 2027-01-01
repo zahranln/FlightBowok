@@ -1,4 +1,4 @@
-# F-14, F-15, F-16, F-18, F-35 dari koleksi bohmerang (CC BY 4.0) -> src/f14.glb dst. Nama node sama dengan jet.glb (F-22)
+# F-14, F-16, F-18, F-35 dari koleksi bohmerang (CC BY 4.0) -> src/f14.glb dst. Nama node sama dengan jet.glb (F-22)
 import os,json,struct,io,numpy as np
 from PIL import Image,ImageDraw
 from scipy.ndimage import gaussian_filter as blur,distance_transform_edt as edt
@@ -9,7 +9,6 @@ from load import load
 # eng: x, y, z ujung nosel dan jari-jarinya. noz: mulai z berapa dicat logam. cat: warna dasar dan warna bercak
 JETS={
  'f14':dict(node=dict(body=(4,5),canopy=(7,),cockpit=(9,),glass=(11,),gearUp=(13,),gearDown=(15,)),stab=(2.03,4.93),eng=(1.43,-.4,-5.6,.42),noz=-5.35,cat=((150,155,160),(124,130,137))),
- 'f15':dict(node=dict(body=(17,18),canopy=(20,),cockpit=(22,),glass=(24,),gearUp=(26,),gearDown=(28,)),stab=(1.78,4.27),eng=(.66,0,-3.65,.35),noz=-2.85,cat=((108,115,123),(82,89,98))),
  'f16':dict(node=dict(body=(30,42),canopy=(32,),cockpit=(34,),glass=(36,),gearUp=(38,),gearDown=(40,)),stab=(1.05,2.76),eng=(0,0,-4.37,.4),noz=-3.95,cat=((138,144,150),(98,106,114))),
  'f18':dict(node=dict(body=(44,56),canopy=(46,),cockpit=(48,),glass=(50,),gearUp=(52,),gearDown=(54,)),stab=(1.0,3.56),eng=(.48,.14,-5.6,.3),noz=-4.95,cat=((146,151,155),(118,125,131))),
  'f35':dict(node=dict(body=(71,83),canopy=(73,),cockpit=(75,),glass=(77,),gearUp=(79,),gearDown=(81,)),stab=(1.66,3.99),eng=(0,-.13,-4.0,.42),noz=-3.35,cat=((104,110,116),(92,98,105))),

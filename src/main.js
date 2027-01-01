@@ -8,12 +8,14 @@ app.whenReady().then(()=>{
     const k=new URL(url).pathname,h={'access-control-allow-origin':'*'},b=/^(\/\d+){3}\.png$/.test(k)&&await fs.promises.readFile(__dirname+'/medan'+k).catch(()=>null);
     return new Response(b||null,{status:b?200:204,headers:h});
   });
-  const w=new BrowserWindow({width:1280,height:800,backgroundColor:'#0b1216',title:'Raptor 1:1',icon:__dirname+'/icon.png'});
-  w.maximize();w.loadFile('index.html');
+  const cek=process.argv.includes('--uji'); // uji: tanpa jendela dan tanpa suara, jangan mengganggu yang punya PC
+  const w=new BrowserWindow({show:!cek,webPreferences:cek?{offscreen:true,backgroundThrottling:false}:{},width:1280,height:800,backgroundColor:'#0b1216',title:'Raptor 1:1',icon:__dirname+'/icon.png'});
+  if(cek)w.webContents.setAudioMuted(true);else w.maximize();
+  w.loadFile('index.html');
   w.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))shell.openExternal(url);return{action:'deny'}});
   w.webContents.on('will-navigate',e=>e.preventDefault());
   w.webContents.on('before-input-event',(e,i)=>{if(i.type=='keyDown'&&i.key=='F11')w.setFullScreen(!w.isFullScreen())});
-  if(process.argv.includes('--uji'))uji(w);
+  if(cek)uji(w);
 });
 app.on('window-all-closed',()=>app.quit());
 

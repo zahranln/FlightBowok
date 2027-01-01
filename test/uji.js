@@ -8,7 +8,7 @@ w=run(12,j=>({ab:1,pitch:j.f&&Math.asin(G.enu(106.88,-6.27).u.reduce((s,v,i)=>s+
 G.J.gear=0;G.spawn(2);let h0=G.J.h=700;w=run(30,{},gr);ok('terbang lurus 30s',!w&&Math.abs(G.J.h-700)<150,'h '+G.J.h.toFixed(0)+' V '+km().toFixed(0)+' a '+(G.J.a*57.3).toFixed(1)+' g '+G.J.g.toFixed(2));
 G.spawn(2);let mx=0;w=run(4,j=>{mx=Math.max(mx,j.g);return{pitch:1,ab:1}},gr);ok('tarikan G',mx>5&&mx<11,mx.toFixed(1)+' a '+(G.J.a*57.3).toFixed(0));
 G.spawn(2);w=run(120,{ab:1},gr);ok('kecepatan puncak',km()>1100&&km()<2300,km().toFixed(0)+' km/j M'+G.J.mach.toFixed(2)+' h '+G.J.h.toFixed(0));
-G.spawn(6);w=run(60,{pitch:0},()=>0);ok('tinggi 8200',!w&&G.J.V>100,km().toFixed(0)+' h '+G.J.h.toFixed(0));
+G.spawn(7);w=run(60,{pitch:0},()=>0);ok('tinggi 8200',!w&&G.J.V>100,km().toFixed(0)+' h '+G.J.h.toFixed(0));
 G.spawn(2);G.J.thr=0;w=run(60,{pitch:1},()=>-9e3);ok('stall tetap waras',isFinite(G.J.V)&&G.J.V<400,km().toFixed(0)+' a '+(G.J.a*57.3).toFixed(0));
 G.spawn(2);w=run(1.7,{roll:1},gr);const L=G.J;ok('D = sayap kanan turun',true,JSON.stringify(L.u.map(x=>+x.toFixed(2))));
 const e=G.enu(106.8272,-6.215).e;G.spawn(2);run(.3,{roll:1},gr);ok('D miring ke timur (kanan)',G.J.u.reduce((s,v,i)=>s+v*e[i],0)>.1,G.J.u.reduce((s,v,i)=>s+v*e[i],0).toFixed(2));
@@ -20,4 +20,7 @@ const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok('me
 G.spawn(2);w=run(60,{pitch:-.5},gr);ok('nabrak terdeteksi',!!w,w);
 for(const k of['7/101/66','10/815/529','13/6526/4237'])ok('medan dari PC '+k,(await fetch('medan://pc/'+k+'.png')).status==200,'');
 ok('medan luar Jawa dari internet',(await fetch('medan://pc/10/759/428.png')).status==204,'');
+// layar memuat: fisika diam dulu, lalu jalan sendiri (paling lama 10 detik). M: uji tanpa suara
+dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));G.fly(2);await new Promise(r=>setTimeout(r,200));ok('memuat dulu, jet diam',G.mode=='load'&&G.J.t==0,G.mode);
+for(const t=Date.now();G.mode=='load'&&Date.now()-t<13e3;)await new Promise(r=>setTimeout(r,100));ok('sesudah memuat langsung terbang',G.mode=='fly',G.mode);
 return R})()

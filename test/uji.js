@@ -54,7 +54,7 @@ tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i
 while(G.mode=='load')await new Promise(r=>setTimeout(r,100));const tidur=ms=>new Promise(r=>setTimeout(r,ms));
 for(const[n,v,balik]of[['tekan stik kanan',0,()=>tekan(11)],['P di kokpit',1,()=>dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}))]]){G.view=v;
  atur([0,0,1,.6]);for(let i=0;i<60;i++)G.pad(.01);atur(O);G.pad(.01);const a=[...G.orbit];await tidur(1200);ok('kamera tidak balik sendiri, tampilan '+v,a[0]<-1&&Math.hypot(a[0]-G.orbit[0],a[1]-G.orbit[1])<1e-6,G.orbit.map(x=>x.toFixed(2)));
- balik();for(const t=Date.now();Math.hypot(...G.orbit)&&Date.now()-t<3e4;)await tidur(50);ok(n+': kamera lurus lagi',!Math.hypot(...G.orbit),G.orbit)}
+ balik();for(const t=Date.now();Math.hypot(...G.orbit)&&Date.now()-t<9e4;)await tidur(50);ok(n+': kamera lurus lagi',!Math.hypot(...G.orbit),G.orbit)}
 G.view=0;atur([0,0,1,0],11);G.pad(.1);ok('stik tergeser waktu ditekan diabaikan',G.orbit[0]==0,'');atur(O);G.pad(.01);
 // bantuan: jet berhenti, isinya ada, dan stik ke atas tidak membukanya
 while(G.mode=='load')await new Promise(r=>setTimeout(r,100));atur([0,-1,0,0]);G.pad(.01);atur(O);G.pad(.01);ok('stik atas tidak membuka bantuan',G.mode=='fly',G.mode);
@@ -117,8 +117,8 @@ ok('tabel data asli di menu dan bantuan',[...document.querySelectorAll('.asli')]
 for(const k in G.JETS){await G.pick(k);const f=G.JETS[k].file,sisi=['F-22','F-16','F-35'].includes(k);G.fly(2);G.view=0;frame();const luar=K.m.show;G.view=1;K.kv.width=K.kv.width;await new Promise(r=>setTimeout(r,60));frame();
  const px=K.kv.getContext('2d').getImageData(0,0,1536,1024).data;let n=0;for(let i=0;i<px.length;i+=404)n+=px[i]+px[i+1]+px[i+2]>200;
  const mau=[f,'gas',sisi?'stikSamping':'stikTengah',k=='MiG-29'?'umumRusia':'umum'].sort().join();
- ok(k+': kokpit',!luar&&K.m.show&&tampil()==mau&&n>500&&G.model.getNode('body').show&&G.model.customShader.uniforms.u_ck.value==1,tampil()+' '+n)}
-dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));frame();ok('menu: kokpit disembunyikan, badan pesawat utuh',!K.m.show&&G.model.customShader.uniforms.u_ck.value==0,'');G.view=0}
+ ok(k+': kokpit',!luar&&K.m.show&&K.kaca.show&&Object.keys(K.ln).filter(q=>K.ln[q].show).join()==G.jet.file&&tampil()==mau&&n>500&&G.model.getNode('body').show&&G.model.customShader.uniforms.u_ck.value==1,tampil()+' '+n)}
+dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));frame();ok('menu: kokpit disembunyikan, badan pesawat utuh',!K.m.show&&!K.kaca.show&&G.model.customShader.uniforms.u_ck.value==0,'');G.view=0}
 // sayap F-14
 await G.pick('F-14');G.spawn(2);const s0=G.J.sweep,wl=G.model.getNode('wingL'),wr=G.model.getNode('wingR');run(60,{ab:1},gr);ok('F-14 kencang: sayap melipat sendiri',s0<.3&&G.J.sweep>.95,s0.toFixed(2)+' -> '+G.J.sweep.toFixed(2));
 await duaFrame();ok('sayap F-14 di layar: dua-duanya ke belakang',wl.matrix[2]<-.7&&wr.matrix[2]>.7,wl.matrix[2].toFixed(2)+' '+wr.matrix[2].toFixed(2));

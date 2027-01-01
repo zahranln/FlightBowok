@@ -465,39 +465,62 @@ function pose(now){
   const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass'])if(nodes[k])nodes[k].show=!ck;
   kokpit(ck,now);
   lampuJet(now);
-  S.shadowMap.enabled=QUAL[qual][5]>0&&j.agl<60&&!ck;
+  // di kokpit bayangannya cuma untuk isi kokpit, jadi dipersempit ke 3 m supaya tajam
+  S.shadowMap.enabled=QUAL[qual][5]>0&&(ck||j.agl<60);S.shadowMap.maximumDistance=ck?3:120;S.shadowMap.darkness=ck?.5:.45;
+  if(S.shadowMap.softShadows!=(ck||qual==0))S.shadowMap.softShadows=ck||qual==0;
 }
 
 // ---------- kokpit: bentuknya dari src/kokpit.glb (jet/build_kokpit.py), isi layarnya digambar di kanvas 1536x1024
 const kv=document.createElement('canvas'),kg=kv.getContext('2d');kv.width=1536;kv.height=1024;
-const U=C.UniformType,KS=new C.CustomShader({uniforms:{u_layar:{type:U.SAMPLER_2D,value:new C.TextureUniform({typedArray:new Uint8Array(6<<20),width:1536,height:1024,repeat:false})},u_malam:{type:U.FLOAT,value:0}},
+const U=C.UniformType,KS=new C.CustomShader({uniforms:{u_malam:{type:U.FLOAT,value:0}},
+  // bahan ada di alpha warna titik: 1 cat bertekstur, .75 logam, .5 plastik, .25 sudah lengkap di gambar. Butir cat dan noda dihitung dari letak dalam meter, jadi tetap tajam dari dekat
+  fragmentShaderText:`float acak(vec3 i){i=fract(i*vec3(.1031,.1030,.0973));i+=dot(i,i.yxz+33.33);return fract((i.x+i.y)*i.z);}
+  float derau(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 o=vec2(0.,1.);
+    return mix(mix(mix(acak(i),acak(i+o.yxx),f.x),mix(acak(i+o.xyx),acak(i+o.yyx),f.x),f.y),mix(mix(acak(i+o.xxy),acak(i+o.yxy),f.x),mix(acak(i+o.xyy),acak(i+o.yyy),f.x),f.y),f.z);}
+  void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
+    vec3 p=fsInput.attributes.positionMC,e=fsInput.attributes.positionEC;float b=fsInput.attributes.color_0.a,t=1.-material.occlusion,w=max(length(dFdx(p)),length(dFdy(p)));
+    float noda=derau(p*17.)*.6+derau(p*61.)*.4;
+    if(b>.35){
+      material.roughness=(b>.9?.58:b>.6?.27:.4)+.26*noda;material.diffuse*=.78+.44*noda;
+      if(b>.6&&b<.9){material.specular=material.diffuse*.9;material.diffuse*=.12;}
+      float k=b>.9?900.:b>.6?2400.:1600.,h=derau(p*k)*(b>.9?.00022:.00003)*clamp(1.6-w*k*1.6,0.,1.);
+      vec3 x=dFdx(e),y=dFdy(e),n=material.normalEC,r=cross(y,n),q=cross(n,x);float d=dot(x,r);
+      material.normalEC=normalize(abs(d)*n-sign(d)*(dFdx(h)*r+dFdy(h)*q));
+    }
+    material.occlusion=1.;material.specular*=.6;
+    material.emissive=material.diffuse*(mix(vec3(.85,.88,.92),vec3(.2,.27,.23),u_malam)+step(.8,t)*1.6)+vec3(.3,.62,.4)*t*step(t,.8)*1.5*u_malam; // tulisan panel menyala waktu malam, angka radio selalu
+  }`});
+// layar dan kaca HUD: src/layar.glb. uv lebih dari 1,5: layar yang menyala. Lebih dari 3,5: jam bulat, kena cahaya seperti benda biasa
+const KL=new C.CustomShader({uniforms:{u_layar:{type:U.SAMPLER_2D,value:new C.TextureUniform({typedArray:new Uint8Array(6<<20),width:1536,height:1024,repeat:false})},u_malam:{type:U.FLOAT,value:0}},
   fragmentShaderText:`void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
-    vec2 t=fsInput.attributes.texCoord_0;
-    if(t.x>1.5){material.emissive=czm_srgbToLinear(texture(u_layar,vec2(t.x-2.,t.y)).rgb);material.diffuse=material.specular=vec3(0.);} // layar menyala sendiri
-    else{material.specular*=.35;material.emissive=material.diffuse*vec3(.1,.13,.11)*u_malam;} // malam: lampu panel redup
+    vec2 t=fsInput.attributes.texCoord_0;if(t.x<1.5)return;
+    bool jam=t.x>3.5;t.x-=jam?4.:2.;vec2 x=dFdx(t),y=dFdy(t);vec3 c=vec3(0.);
+    for(int i=0;i<16;i++)c+=texture(u_layar,t+x*(float(i%4)-1.5)*.25+y*(float(i/4)-1.5)*.25).rgb/16.; // kanvasnya tanpa mipmap, jadi dihaluskan sendiri supaya tulisannya tidak bergerigi
+    c=czm_srgbToLinear(c);
+    material.diffuse=jam?c*.85:vec3(.002);material.emissive=jam?c*.55*u_malam:c;material.specular=vec3(.022);material.roughness=.16;
   }`});
 // kanopi dan isi badan pesawat di sekitar pilot tidak digambar, diganti kokpit. u_mata: tinggi dan depan mata, u_lubang: JETS.kokpit
 const lubang=()=>new C.CustomShader({uniforms:{u_ck:{type:U.FLOAT,value:0},u_mata:{type:U.VEC2,value:new C.Cartesian2()},u_lubang:{type:U.VEC3,value:new C.Cartesian3()}},
   fragmentShaderText:`void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
     vec3 p=fsInput.attributes.positionMC-vec3(0.,u_mata);
-    if(u_ck>.5&&p.z>u_lubang.y&&p.z<u_lubang.z&&(p.y>-.35-.15*max(0.,p.z-.3)||p.y>-1.4&&abs(p.x)<u_lubang.x+.08))discard;
+    if(u_ck>.5&&p.z>u_lubang.y&&p.z<u_lubang.z&&(p.y>-.35-.15*max(0.,p.z-.3)||p.y>-1.4&&abs(p.x)<u_lubang.x+.12))discard;
   }`});
-let kok=null,kn={},stik=[0,0],kt=0;
+let kok=null,kn={},kaca=null,ln={},stik=[0,0],kt=0;
 function kokpit(ck,now){
   document.body.classList.toggle('kokpit',ck);cam.frustum.near=ck?.08:.5;
-  const s=model.customShader;s.setUniform('u_ck',ck?1:0);if(!kok)return;
-  kok.show=ck;if(!ck)return;
+  const s=model.customShader;s.setUniform('u_ck',ck?1:0);model.shadows=ck?C.ShadowMode.RECEIVE_ONLY:C.ShadowMode.ENABLED;if(!kok||!kaca)return; // kanopi yang tidak digambar tetap menaungi pilot, jadi bayangan badan pesawat dimatikan
+  kok.show=kaca.show=ck;if(!ck)return;
   const j=J,l=cross(j.u,j.f),[z,y]=jet.eye;s.setUniform('u_mata',new C.Cartesian2(y,z));s.setUniform('u_lubang',new C.Cartesian3(...jet.kokpit));
-  C.Matrix4.fromArray([...j.f,0,...l,0,...j.u,0,...add(add(j.p,j.f,z),j.u,y),1],0,kok.modelMatrix);
+  C.Matrix4.fromArray([...j.f,0,...l,0,...j.u,0,...add(add(j.p,j.f,z),j.u,y),1],0,kok.modelMatrix);C.Matrix4.clone(kok.modelMatrix,kaca.modelMatrix);
   const sisi=['jet','f16','f35'].includes(jet.file),rusia=jet.file=='mig29',c=mode=='fly'?input():AXIS0;
-  for(const k in kn)kn[k].show=k==jet.file||k=='gas'||k==(sisi?'stikSamping':'stikTengah')||k==(rusia?'umumRusia':'umum');
+  for(const k in kn)kn[k].show=k==jet.file||k=='gas'||k==(sisi?'stikSamping':'stikTengah')||k==(rusia?'umumRusia':'umum');for(const k in ln)ln[k].show=k==jet.file;
   stik=[c.pitch,c.roll].map((v,i)=>stik[i]+(v-stik[i])*.2);
   const q=sisi?.12:.25,el=(k,m)=>{kn[k].matrix=C.Matrix4.multiply(kn[k].originalMatrix,m,new C.Matrix4())};
   // W (hidung naik) = stik ditarik ke arah pilot, D = ke kanan. Kiri pilot = +X
   el(sisi?'stikSamping':'stikTengah',C.Matrix4.fromRotationTranslation(C.Matrix3.multiply(C.Matrix3.fromRotationX(-stik[0]*q),C.Matrix3.fromRotationZ(stik[1]*q),new C.Matrix3())));
   el('gas',C.Matrix4.fromTranslation(new C.Cartesian3(0,0,-.07+.16*j.thr+.04*j.ab)));
-  KS.setUniform('u_malam',malam?1:0);
-  const t=KS._textureManager.getTexture('u_layar'); // bagian dalam Cesium: cuma ini cara mengganti isi tekstur tanpa membuat ulang tiap kali
+  for(const k of[KS,KL])k.setUniform('u_malam',malam?1:0);
+  const t=KL._textureManager.getTexture('u_layar'); // bagian dalam Cesium: cuma ini cara mengganti isi tekstur tanpa membuat ulang tiap kali
   if(t&&now-kt>40){kt=now;layar();t.copyFrom({source:kv})}
 }
 function layar(){ // letak petaknya sama dengan SEL di build_kokpit.py
@@ -699,17 +722,17 @@ function frame(){
   pose(now);camera(dt,now);hud();noise();
 }
 $('waktu').onclick=gantiMalam;spawn(0);
-window.game={get orbit(){return orbit},coord,lamps,NAV,get kokpit(){return{m:kok,n:kn,kv}},get malam(){return malam},MOON,pad,pick,pose,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
+window.game={get orbit(){return orbit},coord,lamps,NAV,get kokpit(){return{m:kok,n:kn,kv,kaca,ln}},get malam(){return malam},MOON,pad,pick,pose,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
 // tiap model dimuat waktu pertama dipilih, lalu disimpan
 function getModel(k){return cache[k]??=(async()=>{
   const file=JETS[k]?.file??k,t=$(file).textContent.trim(),b=t?Uint8Array.from(atob(t),c=>c.charCodeAt(0)):new Uint8Array(await(await fetch(`medan://pc/${file}.glb`)).arrayBuffer());
   // basePath harus beda tiap pesawat: itu kunci simpanan Cesium, kalau sama semua model jadi F-22
-  const m=await C.Model.fromGltfAsync({gltf:b,basePath:k+'/',incrementallyLoadTextures:false,shadows:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z,customShader:k=='kokpit'?KS:lubang()});
+  const m=await C.Model.fromGltfAsync({gltf:b,basePath:k+'/',incrementallyLoadTextures:false,shadows:k=='layar'?C.ShadowMode.DISABLED:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z,customShader:{kokpit:KS,layar:KL}[k]??lubang()});
   shine(m);S.primitives.add(m);
   await new Promise((ok,no)=>{m.readyEvent.addEventListener(ok);m.errorEvent.addEventListener(no)});
   m.show=false;
   for(const{texture:t}of m.loader._textureLoaders)t.sampler=new C.Sampler({wrapS:t.sampler.wrapS,wrapT:t.sampler.wrapT,minificationFilter:t.sampler.minificationFilter,magnificationFilter:t.sampler.magnificationFilter,maximumAnisotropy:16}); // glTF tidak punya pilihan ini, padahal tanpa ini cat buram dilihat dari samping
-  if(k=='kokpit')return{m,n:Object.fromEntries(['umum','umumRusia','stikTengah','stikSamping','gas',...Object.values(JETS).map(x=>x.file)].map(q=>[q,m.getNode(q)]))};
+  if(k=='kokpit'||k=='layar')return{m,n:Object.fromEntries([...(k=='layar'?[]:['umum','umumRusia','stikTengah','stikSamping','gas']),...Object.values(JETS).map(x=>x.file)].map(q=>[q,m.getNode(q)]))};
   return{m,n:Object.fromEntries(['body','stabL','stabR','wingL','wingR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR',...SIRIP].map(q=>[q,m.getNode(q)]))};
 })()}
 const lock=x=>document.querySelectorAll('#places button,#jets button,#find button').forEach(b=>b.disabled=x);
@@ -721,7 +744,7 @@ async function pick(k){ // dari menu saja: pesawat dipasang ulang di tempat mula
   }catch(e){delete cache[k];$('load').textContent=`${k} gagal dimuat: ${e.message}`;console.error(e);if(!model)return}
   lock(false);f?.focus();
 }
-getModel('kokpit').then(({m,n})=>{kn=n;kok=m},e=>console.error('kokpit gagal dimuat',e));
+Promise.all([getModel('kokpit'),getModel('layar')]).then(([a,b])=>{kn=a.n;kok=a.m;ln=b.n;kaca=b.m},e=>console.error('kokpit gagal dimuat',e));
 pick('F-22').then(()=>{if(!model)return;
   S.preUpdate.addEventListener(frame);window.game.ready=true;
   for(const p of PLACES.slice(2))preload(p[2],p[3]); // sambil menunggu dipilih

@@ -277,9 +277,10 @@ let nodes={};
 function pose(now){
   const j=J,l=cross(j.u,j.f),p=j.p;
   C.Matrix4.fromArray([...j.f,0,...l,0,...j.u,0,...p,1],0,model.modelMatrix);
-  // letak engsel dan nosel ikut dari file model. F-35: sirip menyatu dengan badan. Mesin satu: tidak ada flameR
+  // letak engsel dan nosel ikut dari file model. Mesin satu: tidak ada flameR
   const el=(k,m)=>{const n=nodes[k];if(n)n.matrix=C.Matrix4.multiply(n.originalMatrix,m,new C.Matrix4())},put=(k,a)=>el(k,C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationX(a)));
-  put('stabL',clamp(j.q*.45+j.r*.07,-.4,.4));put('stabR',clamp(j.q*.45-j.r*.07,-.4,.4));
+  // sudut positif = ujung belakang naik. Miring kanan: sirip kanan naik, kiri turun
+  put('stabL',clamp(j.q*.45-j.r*.07,-.4,.4));put('stabR',clamp(j.q*.45+j.r*.07,-.4,.4));
   const fl=j.ab*(.85+.15*Math.sin(now*.05)+.1*Math.random());
   for(const k of['flameL','flameR'])if(nodes[k]){nodes[k].show=j.ab>.04;el(k,C.Matrix4.fromScale(new C.Cartesian3(.7+.3*j.ab,.7+.3*j.ab,Math.max(.05,fl))))}
   nodes.gearDown.show=j.gearPos>.5;nodes.gearUp.show=j.gearPos<=.5;

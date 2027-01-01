@@ -42,7 +42,7 @@ tekan(9);ok('Menu ke menu',G.mode=='menu','');document.activeElement.blur();teka
 tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i==3,document.activeElement.dataset.i);tekan(12);tekan(0);ok('A memulai tempat terpilih',G.mode=='load',G.mode);
 navigator.getGamepads=()=>[null];G.pad(.01);G.spawn(2);G.sim(.3);ok('controller dicabut: kemudi netral',Math.abs(nx('u',ar.e))<.001,'');navigator.getGamepads=asli;
 // pesawat lain: lepas landas, puncak, dan mendarat dengan angka masing-masing
-const besar=new Set();for(const k in G.JETS){await G.pick(k);const b0=besar.size;besar.add(G.model.boundingSphere.radius.toFixed(2));ok(k+' terpasang, bentuknya beda',besar.size>b0&&G.model.show&&G.jet==G.JETS[k]&&document.querySelector('#jets [aria-pressed=true]').dataset.k==k,'');
+const besar=new Set();for(const k in G.JETS){await G.pick(k);const b0=besar.size;besar.add(G.model.boundingSphere.radius.toFixed(2));ok(k+' terpasang, bentuknya beda, ekor bisa gerak',besar.size>b0&&G.model.show&&!!G.model.getNode('stabL')&&!!G.model.getNode('stabR')&&G.jet==G.JETS[k]&&document.querySelector('#jets [aria-pressed=true]').dataset.k==k,'');
  G.spawn(0);w=run(40,j=>({ab:1,pitch:j.V>72&&Math.asin(G.enu(...G.RA).u.reduce((s,v,i)=>s+v*j.f[i],0))<.2?.6:0}),gr,j=>!j.ground&&j.agl>20);const p=G.geo(G.J.p),r=G.runway(p.longitude*57.29578,p.latitude*57.29578);
  ok(k+' lepas landas',!w&&!G.J.ground&&r.s<2000,r.s.toFixed(0)+' m, '+km().toFixed(0)+' km/j');
  G.spawn(2);w=run(120,{ab:1},gr);ok(k+' kecepatan puncak',!w&&km()>1100&&km()<2300,km().toFixed(0)+' km/j');

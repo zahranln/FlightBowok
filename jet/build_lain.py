@@ -5,14 +5,14 @@ from scipy.ndimage import gaussian_filter as blur,distance_transform_edt as edt
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components as cc
 from load import load
-# node: nomor node di koleksi. stab: batas x sirip belakang kanan (None: menyatu dengan badan).
+# node: nomor node di koleksi. stab: batas x sirip belakang kanan (F-35: menyatu dengan badan, dipotong di cut()).
 # eng: x, y, z ujung nosel dan jari-jarinya. noz: mulai z berapa dicat logam. cat: warna dasar dan warna bercak
 JETS={
  'f14':dict(node=dict(body=(4,5),canopy=(7,),cockpit=(9,),glass=(11,),gearUp=(13,),gearDown=(15,)),stab=(2.03,4.93),eng=(1.43,-.4,-5.6,.42),noz=-5.35,cat=((150,155,160),(124,130,137))),
  'f15':dict(node=dict(body=(17,18),canopy=(20,),cockpit=(22,),glass=(24,),gearUp=(26,),gearDown=(28,)),stab=(1.78,4.27),eng=(.66,0,-3.65,.35),noz=-2.85,cat=((108,115,123),(82,89,98))),
  'f16':dict(node=dict(body=(30,42),canopy=(32,),cockpit=(34,),glass=(36,),gearUp=(38,),gearDown=(40,)),stab=(1.05,2.76),eng=(0,0,-4.37,.4),noz=-3.95,cat=((138,144,150),(98,106,114))),
  'f18':dict(node=dict(body=(44,56),canopy=(46,),cockpit=(48,),glass=(50,),gearUp=(52,),gearDown=(54,)),stab=(1.0,3.56),eng=(.48,.14,-5.6,.3),noz=-4.95,cat=((146,151,155),(118,125,131))),
- 'f35':dict(node=dict(body=(71,83),canopy=(73,),cockpit=(75,),glass=(77,),gearUp=(79,),gearDown=(81,)),stab=None,eng=(0,-.13,-4.0,.42),noz=-3.35,cat=((104,110,116),(92,98,105))),
+ 'f35':dict(node=dict(body=(71,83),canopy=(73,),cockpit=(75,),glass=(77,),gearUp=(79,),gearDown=(81,)),stab=(1.66,3.99),eng=(0,-.13,-4.0,.42),noz=-3.35,cat=((104,110,116),(92,98,105))),
 }
 H=2048
 def normal(p):
@@ -20,6 +20,11 @@ def normal(p):
 def pieces(p): # nomor potongan yang saling menempel, per segitiga
     _,w=np.unique(np.round(p.reshape(-1,3),3),axis=0,return_inverse=True);J=w.reshape(-1,3);m=J.max()+1
     return cc(coo_matrix((np.ones(len(J)*2),(np.r_[J[:,0],J[:,1]],np.r_[J[:,1],J[:,2]])),(m,m)),False)[1][J[:,0]]
+def cut(p,n,s,oz): # sirip belakang F-35 menyatu dengan badan: dipotong di garis x = 1,66 m, lalu kedua lubangnya ditutup
+    x,y,z=p[...,0]*s,p[...,1],p[...,2]+oz;m=(x.mean(1)>1.67)&(z<-2.53-(x-1.76)*.66).all(1)&(y.max(1)<.2)&(y.min(1)>-.25)
+    near=np.abs(x.mean(1)-1.66)<.6;edges=lambda k:{tuple(sorted((tuple(t[a]),tuple(t[b])))) for t in np.round(p[k],3) for a,b in((0,1),(1,2),(2,0))}
+    e=np.array(sorted(edges(m&near)&edges(~m&near)));c=e.reshape(-1,3).mean(0);cap=np.concatenate([e,np.broadcast_to(c,(len(e),1,3))],1)
+    return m,cap,np.broadcast_to([float(s),0,0],cap.shape)
 def paint(parts,uvof,base,patch,seed): # bercak samar, tepi lebih terang, garis panel di tiap sudut badan
     mask=Image.new('L',(H,H));md=ImageDraw.Draw(mask);lines=Image.new('L',(H*2,H*2));ld=ImageDraw.Draw(lines)
     for P,_ in parts.values():
@@ -55,18 +60,19 @@ def build(name,node,stab,eng,noz,cat):
     f=~a&(g[...,2]>2);top=g[f][:,1].min()+.6;g[...,1]+=np.where(f,(low-g[f][:,1].min())*np.clip((-.5-g[...,1])/(-.5-top),0,1),0)
     for p,_ in F.values():p[...,2]-=oz
     p,n=F['body'];body=np.ones(len(p),bool);parts={};piv={}
-    if stab:
-        L=pieces(p)
-        for k,s in(('stabL',1),('stabR',-1)):
-            hit=[L==q for q in np.unique(L) if np.allclose(sorted(s*np.array([p[L==q][...,0].min(),p[L==q][...,0].max()])),stab,atol=.03) and np.ptp(p[L==q][...,2])>2]
-            assert len(hit)==1,(name,k,len(hit))
-            m=hit[0].copy();v=p[m].reshape(-1,3);a0,a1=v.min(0)-.25,v.max(0)+.25;a0[0]+=.35 if s>0 else 0;a1[0]-=.35 if s<0 else 0
-            for q in np.unique(L[body]): # batang kecil di ujung sirip ikut bergerak
-                w=p[L==q].reshape(-1,3)
-                if np.ptp(w,0).max()<.6 and (w>a0).all() and (w<a1).all():m|=L==q
-            parts[k]=(p[m],n[m]);body&=~m;v=p[m].reshape(-1,3);r=v[np.abs(v[:,0])<stab[0]+.4]
-            piv[k]=np.array([s*stab[0],r[:,1].mean(),(r[:,2].min()+r[:,2].max())/2])
-    parts={'body':(p[body],n[body]),**parts}
+    L=pieces(p);caps=[]
+    for k,s in(('stabL',1),('stabR',-1)):
+        if name=='f35':
+            m,c,cn=cut(p,n,s,oz);parts[k]=(np.concatenate([p[m],c]),np.concatenate([n[m],-cn]));caps.append((c,cn));body&=~m;piv[k]=np.array([s*stab[0],c[...,1].mean(),p[m][...,2].min()*.5+p[m][np.abs(p[m][...,0])<1.8][...,2].max()*.5]);continue
+        hit=[L==q for q in np.unique(L) if np.allclose(sorted(s*np.array([p[L==q][...,0].min(),p[L==q][...,0].max()])),stab,atol=.03) and np.ptp(p[L==q][...,2])>2]
+        assert len(hit)==1,(name,k,len(hit))
+        m=hit[0].copy();v=p[m].reshape(-1,3);a0,a1=v.min(0)-.25,v.max(0)+.25;a0[0]+=.35 if s>0 else 0;a1[0]-=.35 if s<0 else 0
+        for q in np.unique(L[body]): # batang kecil di ujung sirip ikut bergerak
+            w=p[L==q].reshape(-1,3)
+            if np.ptp(w,0).max()<.6 and (w>a0).all() and (w<a1).all():m|=L==q
+        parts[k]=(p[m],n[m]);body&=~m;v=p[m].reshape(-1,3);r=v[np.abs(v[:,0])<stab[0]+.4]
+        piv[k]=np.array([s*stab[0],r[:,1].mean(),(r[:,2].min()+r[:,2].max())/2])
+    parts={'body':tuple(np.concatenate([a[body],*(c[i] for c in caps)]) for i,a in enumerate((p,n))),**parts}
     lo,hi=p.reshape(-1,3).min(0),p.reshape(-1,3).max(0);S=min((H-24)/(hi[0]-lo[0]+hi[1]-lo[1]),(H-16)/(hi[2]-lo[2]))
     def uvof(q): # kiri = tampak atas, kanan = tampak samping
         z=(q[...,2]-lo[2])*S+8;side=np.abs(normal(q)[:,0])>.72

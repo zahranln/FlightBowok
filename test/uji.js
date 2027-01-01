@@ -79,6 +79,18 @@ for(const k in G.JETS){
   c.push(k=='SR-71'?ada('elevL')&&ada('elevR'):ada('flapL')||ada('ailL'));
   ok(k+': sirip sayap dan ekor tegak bergerak ke arah yang benar',c.every(Boolean),JSON.stringify(c));
 }
+// kelincahan: manuver ekstrem melepas batas hidung, dan hidung kembali sendiri sesudah dilepas
+const sudutA=()=>G.J.a*57.3;
+for(const k in G.JETS){await G.pick(k);const am=(G.jet.am??.5)*57.3;let a=0,g=0;const ukur=c=>j=>{a=Math.max(a,j.a*57.3);g=Math.max(g,j.g);return c};
+ const jauh=()=>-9e3;const ke=(h,v)=>{G.spawn(2);const P=G.geo(G.J.p),c=Cesium.Cartesian3.fromRadians(P.longitude,P.latitude,h);G.J.p=[c.x,c.y,c.z];G.J.v=G.J.f.map(x=>x*v);G.J.thr=.8};
+ ke(2000,125);run(2.5,ukur({pitch:1}),jauh);const biasa=a;a=0;ke(2000,125);w=run(2.5,ukur({pitch:1,man:1}),jauh);const ekstrem=a;run(3,{},jauh);
+ ok(k+' manuver ekstrem',!w&&biasa<32&&(G.jet.am?ekstrem>biasa+5&&ekstrem<am+6:Math.abs(ekstrem-biasa)<1)&&G.J.a<.45,`biasa ${biasa.toFixed(0)}°, T ${ekstrem.toFixed(0)}°, 3 dtk sesudah lepas ${sudutA().toFixed(0)}°, ${km().toFixed(0)} km/j`);
+ let gt=0;for(const v of[150,180,200,220,250,300]){g=0;ke(2000,v);run(3,ukur({pitch:1,man:1,ab:1}),jauh);gt=Math.max(gt,g)}ok(k+' G dengan T tetap wajar',gt<(G.jet.gm??8)*1.45,gt.toFixed(1));
+ ke(2000,125);run(6,j=>({pitch:1,roll:1,yaw:1,man:1,ab:1}),jauh);ok(k+' semua kemudi sambil T tetap waras',isFinite(G.J.V)&&G.J.V<250,km().toFixed(0));
+ ke(2000,230);const u0=G.J.u;run(.5,{roll:1},jauh);R.push('info '+k+' miring '+(Math.acos(Math.min(1,G.J.u.reduce((s,v,i)=>s+v*u0[i],0)))*57.3).toFixed(0)+'° dalam 0,5 detik');
+}
+await G.pick('F-22');G.spawn(2);G.J.v=G.J.f.map(x=>x*125);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));G.sim(.1);ok('T menyalakan manuver',G.J.man>.9,G.J.man);dispatchEvent(new KeyboardEvent('keyup',{code:'KeyT'}));G.sim(.1);ok('T dilepas: batas kembali',G.J.man==0,'');
+navigator.getGamepads=()=>[null,gp];tes(O,[10],.1);G.J.v=G.J.f.map(x=>x*125);atur(O,10);G.pad(.01);G.sim(.1);ok('tekan stik kiri: manuver',G.J.man>.9,'');atur(O);G.pad(.01);navigator.getGamepads=asli;
 // sayap F-14
 await G.pick('F-14');G.spawn(2);const s0=G.J.sweep,wl=G.model.getNode('wingL'),wr=G.model.getNode('wingR');run(60,{ab:1},gr);ok('F-14 kencang: sayap melipat sendiri',s0<.3&&G.J.sweep>.95,s0.toFixed(2)+' -> '+G.J.sweep.toFixed(2));
 await new Promise(r=>setTimeout(r,300));ok('sayap F-14 di layar: dua-duanya ke belakang',wl.matrix[2]<-.7&&wr.matrix[2]>.7,wl.matrix[2].toFixed(2)+' '+wr.matrix[2].toFixed(2));

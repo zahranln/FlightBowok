@@ -8,6 +8,7 @@ Simulator jet tempur (F-22, F-14, F-15, F-16, F-18, F-35, MiG-29, Su-57, SR-71) 
 - `src/jet.glb`: model jadi. Jangan diedit tangan, hasil `python jet/build_jet.py` (butuh numpy, scipy, pillow).
 - `src/f14.glb`, f16, f18, f35: hasil `python jet/build_lain.py`. `src/f15.glb`, mig29, su57, sr71: hasil `python jet/build_unduhan.py` dari unduhan Sketchfab di `jet/` (tidak ikut di repo). Angka terbangnya di `JETS` di `game.html`; `hg` dan `eye` disalin dari keluaran skrip itu.
 - `src/kokpit.glb`: kokpit semua pesawat, hasil `python jet/build_kokpit.py`. Titik nol = mata pilot. Isi layarnya digambar `layar()` di `game.html` (kanvas 1536x1024, letak petak harus sama dengan `SEL`).
+- `jet/cat.py`: cat F-22, F-14, F-16, F-18, F-35 (warna 4096, peta timbul, peta kilap), dipakai `build_jet.py` dan `build_lain.py`. Jalankan skrip build satu-satu: tiap pesawat butuh memori besar.
 - `jet/sirip.py`: memotong flap, aileron, dan kemudi ekor tegak jadi node sendiri. Dipanggil otomatis di akhir ketiga skrip build; garis engselnya di `S`.
 - `src/medan/`: bentuk tanah Jawa (36 MB PNG), dibaca lewat `medan://` di `src/main.js`. Hasil `node unduh-medan.js`. Tingkatnya harus sama dengan `up()` di `game.html`.
 - `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `FlightBowok.html`.

@@ -287,6 +287,7 @@ function camera(dt,now){
   cam.frustum.fov=(62+clamp(j.V/400,0,1)*14+j.ab*4)*rad;
   cam.setView({destination:c3(pos),orientation:{direction:c3(f),up:c3(u)}});
 }
+const SIRIP=['ailL','ailR','flapL','flapR','elevL','elevR','rud','rudL','rudR'];
 let nodes={};
 function pose(now){
   const j=J,l=cross(j.u,j.f),p=j.p;
@@ -295,11 +296,14 @@ function pose(now){
   const el=(k,m)=>{const n=nodes[k];if(n)n.matrix=C.Matrix4.multiply(n.originalMatrix,m,new C.Matrix4())},put=(k,a)=>el(k,C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationX(a)));
   // sudut positif = ujung belakang naik. Miring kanan: sirip kanan naik, kiri turun
   put('stabL',clamp(j.q*.45-j.r*.07,-.4,.4));put('stabR',clamp(j.q*.45+j.r*.07,-.4,.4));
+  const ail=clamp(j.r*.13,-.4,.4),turun=nodes.flapL?0:.3*j.gearPos,ekor=clamp(-j.y*1.5,-.3,.3); // F-16: aileron merangkap flap
+  put('ailL',-ail-turun);put('ailR',ail-turun);for(const k of['rud','rudL','rudR'])put(k,ekor);
+  for(const s of'LR'){put('flap'+s,-.5*j.gearPos*(1-j.sweep));put('elev'+s,clamp(j.q*.45+(s=='L'?-1:1)*j.r*.07,-.4,.4))} // flap ikut roda, sama dengan tambahan daya angkat di step()
   const yaw=a=>C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationY(a));if(jet.lipat){el('wingL',yaw(j.sweep*jet.lipat));el('wingR',yaw(-j.sweep*jet.lipat))}
   const fl=j.ab*(.85+.15*Math.sin(now*.05)+.1*Math.random());
   for(const k of['flameL','flameR'])if(nodes[k]){nodes[k].show=j.ab>.04;el(k,C.Matrix4.fromScale(new C.Cartesian3(.7+.3*j.ab,.7+.3*j.ab,Math.max(.05,fl))))}
   nodes.gearDown.show=j.gearPos>.5;if(nodes.gearUp)nodes.gearUp.show=j.gearPos<=.5;
-  const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass','body'])if(nodes[k])nodes[k].show=!ck;
+  const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass','body',...SIRIP])if(nodes[k])nodes[k].show=!ck;
   S.shadowMap.enabled=QUAL[qual][5]>0&&j.agl<60&&!ck;
 }
 
@@ -414,7 +418,7 @@ function frame(){
   pose(now);camera(dt,now);hud();noise();
 }
 spawn(0);
-window.game={pad,pick,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
+window.game={pad,pick,pose,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
 // tiap model dimuat waktu pertama dipilih, lalu disimpan
 const cache={};
 function getModel(k){return cache[k]??=(async()=>{
@@ -424,7 +428,7 @@ function getModel(k){return cache[k]??=(async()=>{
   m.imageBasedLighting.imageBasedLightingFactor=new C.Cartesian2(1.7,1.7);S.primitives.add(m);
   await new Promise((ok,no)=>{m.readyEvent.addEventListener(ok);m.errorEvent.addEventListener(no)});
   m.show=false;
-  return{m,n:Object.fromEntries(['body','stabL','stabR','wingL','wingR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR'].map(q=>[q,m.getNode(q)]))};
+  return{m,n:Object.fromEntries(['body','stabL','stabR','wingL','wingR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR',...SIRIP].map(q=>[q,m.getNode(q)]))};
 })()}
 const lock=x=>document.querySelectorAll('#places button,#jets button').forEach(b=>b.disabled=x);
 async function pick(k){ // dari menu saja: pesawat dipasang ulang di tempat mulai karena tinggi rodanya beda

@@ -7,6 +7,7 @@ Simulator jet tempur (F-22, F-14, F-15, F-16, F-18, F-35, MiG-29, Su-57, SR-71) 
 - `src/main.js`: jendela Electron, minta GPU kencang, mode `--uji`.
 - `src/jet.glb`: model jadi. Jangan diedit tangan, hasil `python jet/build_jet.py` (butuh numpy, scipy, pillow).
 - `src/f14.glb`, f16, f18, f35: hasil `python jet/build_lain.py`. `src/f15.glb`, mig29, su57, sr71: hasil `python jet/build_unduhan.py` dari unduhan Sketchfab di `jet/` (tidak ikut di repo). Angka terbangnya di `JETS` di `game.html`; `hg` dan `eye` disalin dari keluaran skrip itu.
+- `jet/sirip.py`: memotong flap, aileron, dan kemudi ekor tegak jadi node sendiri. Dipanggil otomatis di akhir ketiga skrip build; garis engselnya di `S`.
 - `src/medan/`: bentuk tanah Jawa (36 MB PNG), dibaca lewat `medan://` di `src/main.js`. Hasil `node unduh-medan.js`. Tingkatnya harus sama dengan `up()` di `game.html`.
 - `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `Raptor.html`.
 
@@ -17,7 +18,7 @@ Jangan baca `Raptor.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
 
 ## Yang gampang bikin salah
 - Vektor pesawat di koordinat ECEF: `f` depan, `u` atas, kiri = `cross(u,f)`. Satuan SI.
-- Node di `jet.glb`: body, stabL, stabR, nozzle, canopy, cockpit, glass, gearUp, gearDown, flameL, flameR. F-14 punya tambahan wingL, wingR; F-16 dan F-35 cuma flameL. Hasil `build_unduhan.py` tidak punya nozzle, canopy, cockpit, glass (semua di body); F-15 dan SR-71 juga tidak punya gearUp. Hidung ke +Z, atas +Y.
+- Node di `jet.glb`: body, stabL, stabR, nozzle, canopy, cockpit, glass, gearUp, gearDown, flameL, flameR. F-14 punya tambahan wingL, wingR; F-16 dan F-35 cuma flameL. Hasil `build_unduhan.py` tidak punya nozzle, canopy, cockpit, glass (semua di body); F-15 dan SR-71 juga tidak punya gearUp. Sirip hasil `sirip.py`: flapL/R, ailL/R, rudL/R (F-16: `rud`; F-16 tanpa flap, F-14 tanpa aileron dan flapnya anak wingL/R, SR-71: elevL/R), sumbu X node = garis engsel. Hidung ke +Z, atas +Y.
 - Repo ini publik. `src/sr71.glb` dan semua `jet/*.glb` unduhan jangan pernah di-commit: lisensi SR-71 melarang filenya disebar. Hasil `npm run exe` ikut membawa SR-71, jadi jangan dibagikan sebelum `src/sr71.glb` dihapus.
 - `basePath` di `getModel()` harus beda tiap pesawat. Kalau sama, Cesium menampilkan model pertama terus.
 - Landasan Halim diukur dari foto satelit dan medan di sekitarnya diratakan di `heights()`. `groundAt()` harus memakai tinggi yang sama (`RH`).

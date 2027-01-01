@@ -20,5 +20,6 @@ Jangan baca `Raptor.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
 - Landasan Halim diukur dari foto satelit dan medan di sekitarnya diratakan di `heights()`. `groundAt()` harus memakai tinggi yang sama (`RH`).
 - Blok `location.protocol=='file:'` memperbaiki worker Cesium yang diblokir Chrome. Kalau dihapus, bumi tidak muncul.
 - Ganti versi Cesium: ubah di `package.json` dan tiga alamat CDN di `src/game.html`.
+- Bintik tanah dekat (`grain` di `game.html`) cuma nyala di mutu Tinggi dan Sedang. Ukuran ulangannya harus membagi habis 32 m, kalau tidak polanya loncat waktu terbang.
 - Kredit bohmerang, Esri, dan Mapzen di layar wajib tetap ada.
 - Jangan bikin `build.js` di akar repo: Electron akan menjalankannya sebagai ganti folder `build/`.

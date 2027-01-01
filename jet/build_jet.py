@@ -1,7 +1,7 @@
 # F-22 dari koleksi bohmerang (CC BY 4.0) -> jet.glb: dipisah, dicat ulang, sirip dan api dibuat bisa gerak
 import os,json,struct,io,numpy as np
 from PIL import Image,ImageDraw
-from scipy.ndimage import gaussian_filter as blur,distance_transform_edt as edt
+from scipy.ndimage import gaussian_filter as blur,distance_transform_edt as edt,label
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components as cc
 from load import load
@@ -17,18 +17,24 @@ def comp(x0,x1):
         if np.allclose([v[:,0].min(),v[:,0].max()],[x0,x1],atol=.03) and v[:,2].min()<-6.5:return L==q
 A,B=comp(1.89,4.39),comp(-4.39,-1.89);body=~(A|B)
 parts={'body':(np.concatenate([p[body],F[59][0]]),np.concatenate([n[body],F[59][1]])),'stabL':(p[A],n[A]),'stabR':(p[B],n[B])}
-# --- cat: atlas 2048, 100px/m. kiri = tampak atas, kanan = tampak samping
-S=100;H=2048;Z0=-7.6
+# --- cat: atlas 4096, 200px/m. kiri = tampak atas, kanan = tampak samping
+S=200;H=4096;Z0=-7.6
 def uvof(p,n):
     fn=np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]);fn/=np.linalg.norm(fn,axis=1,keepdims=True)+1e-9
     side=np.abs(fn[:,0])>.72
-    top=np.stack([(p[...,0]+7)*S,(p[...,2]-Z0)*S],-1);sd=np.stack([1440+(p[...,1]+1.5)*S,(p[...,2]-Z0)*S],-1)
+    top=np.stack([(p[...,0]+7)*S,(p[...,2]-Z0)*S],-1);sd=np.stack([(14.4+p[...,1]+1.5)*S,(p[...,2]-Z0)*S],-1)
     return np.where(side[:,None,None],sd,top),side
 rng=np.random.default_rng(22)
-mask=Image.new('L',(H,H));md=ImageDraw.Draw(mask);lines=Image.new('L',(H*2,H*2));ld=ImageDraw.Draw(lines);dark=Image.new('L',(H,H));dd=ImageDraw.Draw(dark)
+def noise(sz,sx):r=blur(rng.standard_normal((H//4,H//4)),(sz*S/4,sx*S/4),mode='wrap');return np.array(Image.fromarray((r/r.std()).astype('f4')).resize((H,H),Image.BICUBIC)) # ukuran bercak dalam meter
+# kulit luar: muka paling atas (atau paling samping) di tiap piksel, supaya rangka di dalam tidak ikut tergambar
+P0=np.concatenate([P for P,_ in parts.values()]);uv0,sd0=uvof(P0,None);dep=np.where(sd0[:,None],np.abs(P0[...,0]),P0[...,1])
+top=np.full((H//4,H//4),-9.,'f4');ti=Image.fromarray(top);td=ImageDraw.Draw(ti)
+for i in np.argsort(dep.mean(1)):td.polygon([tuple(a/4) for a in uv0[i]],fill=float(dep[i].max()))
+top=np.array(ti);skin=lambda q,y:y>top[int(np.clip(q[1]/4,0,H//4-1)),int(np.clip(q[0]/4,0,H//4-1))]-.12
+mask=Image.new('L',(H,H));md=ImageDraw.Draw(mask);lines=Image.new('L',(H*2,H*2));ld=ImageDraw.Draw(lines)
 for q,(P,N) in parts.items():
     uv,side=uvof(P,N)
-    for t,s in zip(uv,side):md.polygon([tuple(a) for a in t],fill=255)
+    for t in uv:md.polygon([tuple(a) for a in t],fill=255)
     fn=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]);fn/=np.linalg.norm(fn,axis=1,keepdims=True)+1e-9
     e={}
     key=np.round(P,3)
@@ -38,24 +44,48 @@ for q,(P,N) in parts.items():
     for v in e.values():
         if len(v)==1 or abs(fn[v[0][0]]@fn[v[1][0]])<.93:
             for i,a,b in v:
-              if fn[i,1]>-.2:ld.line([tuple(uv[i,a]*2),tuple(uv[i,b]*2)],fill=130,width=2)
+              mid=(P[i,a]+P[i,b])/2
+              if fn[i,1]>-.2 and skin((uv[i,a]+uv[i,b])/2,abs(mid[0]) if side[i] else mid[1]):ld.line([tuple(uv[i,a]*2),tuple(uv[i,b]*2)],fill=150,width=5)
 M=np.array(mask)>0
-no=blur(rng.standard_normal((H,H)),(95,70),mode='wrap');no/=no.std()
-c=1/(1+np.exp(-(no-.15)*14))[...,None]
-img=np.array([112,119,126.])*(1-c)+np.array([78,85,93.])*c
-band=(edt(M)<16)&M;img[blur(band.astype(float),1)>.5]=[96,102,108]
-gr=blur(rng.standard_normal((H,H)),(26,2));img*=(1+.022*gr/gr.std())[...,None]
-im=Image.fromarray(np.clip(img,0,255).astype('uint8'));dr=ImageDraw.Draw(im,'RGBA')
+# garis panel dan paku keling, digambar di peta tinggi
+pan=Image.new('L',(H,H));pd=ImageDraw.Draw(pan);riv=Image.new('L',(H,H));rd=ImageDraw.Draw(riv)
 def T(x,z):return((x+7)*S,(z-Z0)*S)
-for s in(1,-1): # garis panel gigi gergaji
-    for zc in(6.5,3.6,.4,-2.4):
-        dr.line([T(s*x,zc+(.12 if i%2 else -.12)) for i,x in enumerate(np.arange(0,1.7,.24))],fill=(50,56,62,120),width=2)
-    dr.line([T(s*1.0,5.5),T(s*1.0,-4)],fill=(50,56,62,90),width=2)
-    for o in(.7,1.5):dr.line([T(s*2.3,2.3-o),T(s*6.2,-1.4-o*.5)],fill=(50,56,62,80),width=2)
-    for x in(3.3,4.7):dr.line([T(s*x,1.6-(x-2.3)*.95),T(s*x,-2.8)],fill=(50,56,62,80),width=2)
-ln=np.array(lines.resize((H,H),Image.LANCZOS)).astype(float)[...,None]/255
-out=np.array(im).astype(float)*(1-.6*ln)
-tex=io.BytesIO();Image.fromarray(np.clip(out,0,255).astype('uint8')).save(tex,'JPEG',quality=86)
+def panel(pts,rivet=True):
+    pd.line(pts,fill=255,width=3,joint='curve')
+    for a,b in zip(pts,pts[1:]) if rivet else ():
+        a,b=np.array(a),np.array(b);l=np.linalg.norm(b-a);t=(b-a)/(l+1e-9);o=np.array([-t[1],t[0]])*11
+        for d in np.arange(9,l-4,18):
+            for s in(1,-1):x,y=a+t*d+o*s;rd.ellipse([x-1.7,y-1.7,x+1.7,y+1.7],fill=255)
+saw=lambda z,x0,x1,n:[T(x,z+(.1 if i%2 else -.1)) for i,x in enumerate(np.linspace(x0,x1,n))]
+for s in(1,-1):
+    for z in(6.5,5.1,3.6,2,.4,-1,-2.4,-3.6):panel(saw(z,0,s*1.7,8),False)
+    panel([T(s*1.0,5.5),T(s*1.0,-4)]);panel([T(s*.45,3.6),T(s*.45,-3.6)])
+    for o in(.1,.7,1.5,2.4,3.3):panel([T(s*2.3,2.3-o),T(s*6.2,-1.4-o*.5)])
+    for x in(2.6,3.3,4,4.7,5.5):panel([T(s*x,2.2-(x-2.3)*.936),T(s*x,-1-(x-2.3)*.526)])
+    for x in(2.6,3.5,4.3):panel([T(s*x,-5),T(s*x,-7.4)]) # ekor datar
+    panel([T(s*1.9,-6.1),T(s*4.4,-6.1)])
+for y in(.9,1.6,2.3):panel([((15.9+y)*S,(-7.2-Z0)*S),((15.9+y)*S,(-1.5-Z0)*S)]) # sirip tegak
+for z in(-5.6,-4.6,-3.6,-2.6,.5,2,3.5,5,6.5):panel([((15.9-1)*S,(z-Z0)*S),((15.9+3.2)*S,(z-.5-Z0)*S)])
+ins=edt(M)>32;pan=np.array(pan)/255.*ins;riv=np.array(riv)/255.*ins;ln=np.array(lines.resize((H,H),Image.LANCZOS))/255.
+groove=np.maximum(pan,np.clip(ln*1.6,0,1))*M
+# warna: dua abu-abu kamuflase, tiap panel sedikit beda, aus di tepi, jelaga dekat knalpot
+c=1/(1+np.exp(-(noise(.95,.7)-.15)*14))[...,None]
+img=np.array([116,122,128.])*(1-c)+np.array([80,87,95.])*c
+band=(edt(M)<32)&M;img[blur(band.astype(float),2)>.5]=[98,104,110]
+lab,k=label(M&(groove<.3));tint=rng.normal(0,.035,k+1);tint[0]=0;tone=tint[lab]
+mott=noise(.10,.10)*.018+noise(.012,.012)*.018+noise(.5,.02)*.014
+edge=np.clip(blur(groove,5)*2.2,0,1)
+zz=Z0+np.arange(H)/S;xx=np.abs(np.arange(H)/S-7)
+soot=np.clip((-3.2-zz)/1.8,0,1)[:,None]*np.exp(-(np.clip(xx-1.1,0,9)/.35)**2)[None]*(.75+.12*noise(.35,.04))
+img*=((1+tone+mott)*(1-.10*edge)*(1-.45*groove)*(1-.16*riv)*(1-.38*np.clip(soot,0,1)))[...,None]
+def jpg(a,q,n=H):
+    t=io.BytesIO();x=Image.fromarray(np.clip(a,0,255).astype('uint8'));(x if n==H else x.resize((n,n),Image.LANCZOS)).save(t,'JPEG',quality=q,subsampling=0);return t
+tex=jpg(img,84)
+# peta timbul (+Y ke atas gambar) dan peta kilap (hijau = kasar, biru = logam)
+h=blur(-groove*1.3-riv*.5,1.2)+noise(.25,.25)*.35;gy,gx=np.gradient(h);nz=1/np.sqrt(1+gx*gx+gy*gy)
+nrm=jpg(np.stack([-gx*nz,gy*nz,nz],-1)*127.5+127.5,88,2048)
+ro=np.clip(.47+tone*1.6+noise(.3,.06)*.035+mott+.15*edge+.25*np.clip(soot,0,1),.25,.9)
+mr=jpg(np.stack([ro*0,ro*255,ro*0+.3*255],-1),85,2048)
 # --- tulis GLB
 bin=bytearray();V=[];AC=[]
 def view(b,t=None):
@@ -97,13 +127,13 @@ f1,g1=flame(.40,5.5,[.25,.35,1,.55],[1,.25,.05,0]);f2,g2=flame(.24,3.2,[1,.8,.5,
 for s,q in((.62,'flameL'),(-.62,'flameR')):
     x=mesh(q,np.concatenate([f1,f2]),None,7,col=np.concatenate([g1,g2]));x["translation"]=[s,.1,-5.0];nodes.append(x)
 pbr=lambda c,m,r,**k:{'pbrMetallicRoughness':{'baseColorFactor':c,'metallicFactor':m,'roughnessFactor':r},'doubleSided':True,**k}
-mats=[pbr([1,1,1,1],.25,.5),pbr([.1,.1,.11,1],.8,.4),pbr([.55,.36,.1,.62],.85,.08,alphaMode='BLEND'),pbr([.035,.04,.045,1],.1,.8),pbr([.6,.7,.65,1],.2,.2),pbr([.3,.32,.34,1],.2,.5),pbr([.62,.64,.65,1],.3,.45),{**pbr([1,1,1,1],0,1,alphaMode='BLEND'),'extensions':{'KHR_materials_unlit':{}}}]
-mats[0]['pbrMetallicRoughness']['baseColorTexture']={'index':0}
+mats=[pbr([1,1,1,1],1,1),pbr([.1,.1,.11,1],.8,.4),pbr([.55,.36,.1,.62],.85,.08,alphaMode='BLEND'),pbr([.035,.04,.045,1],.1,.8),pbr([.6,.7,.65,1],.2,.2),pbr([.3,.32,.34,1],.2,.5),pbr([.62,.64,.65,1],.3,.45),{**pbr([1,1,1,1],0,1,alphaMode='BLEND'),'extensions':{'KHR_materials_unlit':{}}}]
+mats[0]['pbrMetallicRoughness'].update(baseColorTexture={'index':0},metallicRoughnessTexture={'index':2});mats[0]['normalTexture']={'index':1}
 ms=[x.pop('mesh') for x in nodes]
 for i,x in enumerate(nodes):x['mesh']=i
-iv=view(tex.getvalue())
+iv=[view(t.getvalue()) for t in(tex,nrm,mr)]
 while len(bin)%4:bin.append(0)
-g={'asset':{'version':'2.0','copyright':'F-22 oleh bohmerang, CC BY 4.0, dipisah dan dicat ulang'},'extensionsUsed':['KHR_materials_unlit'],'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':ms,'materials':mats,'accessors':AC,'bufferViews':V,'buffers':[{'byteLength':len(bin)}],'images':[{'bufferView':iv,'mimeType':'image/jpeg'}],'samplers':[{'minFilter':9987,'magFilter':9729}],'textures':[{'source':0,'sampler':0}]}
+g={'asset':{'version':'2.0','copyright':'F-22 oleh bohmerang, CC BY 4.0, dipisah dan dicat ulang'},'extensionsUsed':['KHR_materials_unlit'],'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':ms,'materials':mats,'accessors':AC,'bufferViews':V,'buffers':[{'byteLength':len(bin)}],'images':[{'bufferView':i,'mimeType':'image/jpeg'} for i in iv],'samplers':[{'minFilter':9987,'magFilter':9729}],'textures':[{'source':i,'sampler':0} for i in range(3)]}
 j=json.dumps(g).encode();j+=b' '*(-len(j)%4)
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','jet.glb'),'wb').write(struct.pack('<4sII',b'glTF',2,28+len(j)+len(bin))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(bin),b'BIN\0')+bin)
 print(len(bin)/1e6,'MB nozzle faces',noz.sum())

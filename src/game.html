@@ -22,6 +22,7 @@ button:hover{background:#31454f}button:focus-visible,.pad button:focus{outline:3
 button:disabled{opacity:.45;cursor:wait}
 #waktu{width:100%;margin-bottom:14px;text-align:center}#waktu[aria-pressed=true]{background:var(--hud);color:#04140c}
 #places{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}#jets button{padding:8px 2px;text-align:center}#jets [aria-pressed=true]{background:var(--hud);color:#04140c}
+#find{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}#find label,#find p{grid-column:1/-1;margin:0}#find input{font:inherit;min-width:0;min-height:44px;padding:8px 12px;color:var(--ink);background:#0b1216;border:1px solid #6d818b;border-radius:4px}#find input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 #places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
 #places button:first-child{grid-column:1/-1;background:var(--hot);color:#1a0b02}#places button:first-child span{color:#3b1a05}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:2px 12px 2px 0;font-weight:400}td{font-weight:600;color:var(--hud)}tr:first-child td{color:#b9c6cc}.asli{margin-bottom:10px}.asli th{white-space:nowrap}.asli th,.asli td{padding-right:8px}
@@ -45,6 +46,11 @@ body.kokpit #msg{top:49%}
   <div id="jets" role="group" aria-label="Pilih pesawat"></div>
   <button id="waktu" aria-pressed="false">Malam (N)</button>
   <div id="places"></div>
+  <form id="find">
+    <label for="coord">Ke tempat lain: tempel koordinat dari Google Maps</label>
+    <input id="coord" placeholder="-7.6079, 110.2038" autocomplete="off" spellcheck="false"><button disabled>Terbang</button>
+    <p id="found" role="status"></p>
+  </form>
   <div id="info">
   <div><h2>Kontrol</h2>
   <table>
@@ -65,6 +71,7 @@ body.kokpit #msg{top:49%}
     <tr><th>Kembali ke menu</th><td>Esc</td><td>Menu</td></tr>
     <tr><th>Bantuan, game berhenti dulu</th><td>H</td><td>D-pad atas</td></tr>
     <tr><th>Pilih tempat di menu</th><td>klik</td><td>D-pad, lalu A</td></tr>
+    <tr><th>Terbang ke koordinat sendiri</th><td>tempel di kolom menu, Enter</td><td>-</td></tr>
     <tr><th>Pilih pesawat di menu</th><td>klik</td><td>LB / RB</td></tr>
     <tr><th>Siang / malam. Awalnya ikut jam di tempat itu</th><td>N</td><td>D-pad bawah (di menu: Y)</td></tr>
     <tr><th>Lampu pesawat</th><td>L</td><td>D-pad kiri</td></tr>
@@ -607,12 +614,28 @@ function menu(){mode='menu';$('menu').hidden=false;$('crash').hidden=true;$('msg
 function crash(w){mode='crash';$('why').textContent=w;$('crash').hidden=false;$('msg').textContent='';$('again').focus()}
 $('places').innerHTML=PLACES.map((p,i)=>`<button data-i="${i}" disabled><b>${p[0]}</b><span>${p[1]}</span></button>`).join('');
 $('places').onclick=e=>{const b=e.target.closest('button');if(b)fly(+b.dataset.i)};$('again').onclick=()=>fly(place);
+// koordinat bebas: '-7.6079, 110.2038', 7°36'28.4"S 110°12'13.7"E, atau alamat Google Maps (!3d!4d = pinnya, @ = tengah petanya)
+const FREE=PLACES.length;
+function coord(s){
+  const d=[...s.matchAll(/(\d+)°\s*(\d+)['′’]\s*([\d.]+)["″”]\s*([NSEW])/gi)].map(m=>(+m[1]+m[2]/60+m[3]/3600)*(/[SW]/i.test(m[4])?-1:1));
+  const m=d.length==2?[0,...d]:s.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/)??s.slice(s.indexOf('@')+1).match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  return m&&Math.abs(m[1])<=84&&Math.abs(m[2])<=180?[+m[1],+m[2]]:null; // peta Mercator habis di dekat kutub
+}
+async function goTo(s){
+  const c=coord(s),say=t=>$('found').textContent=t;if(!c)return say('Koordinatnya belum kebaca. Di Google Maps, klik kanan tempatnya, lalu klik angkanya untuk menyalin.');
+  const[lat,lon]=c,from=lat-.036;let top=0;say('Mencari tempatnya...'); // mulai 4 km di selatan, menghadap ke tempatnya
+  try{for(const a of[lat,from]){const t=scheme.positionToTileXY(C.Cartographic.fromDegrees(lon,a),13);for(const h of await picture(t.x,t.y,13))if(h>top)top=h}}
+  catch{return say('Peta tempat itu gagal diunduh. Cek internet, lalu coba lagi.')}
+  say('');if(mode!='menu'||$('coord').value!=s)return; // keburu pilih tempat lain
+  PLACES[FREE]=[`${lat.toFixed(4)}, ${lon.toFixed(4)}`,'',lon,from,top+600,0];fly(FREE); // 600 m di atas titik tertinggi di sekitarnya
+}
+$('find').onsubmit=e=>{e.preventDefault();goTo($('coord').value)};
 // tombol ditunjuk: tempatnya langsung dimuat di latar menu, jadi waktu diklik sudah siap
 $('jets').innerHTML=Object.keys(JETS).map(k=>`<button data-k="${k}" aria-pressed="${k=='F-22'}" disabled>${k}</button>`).join('');
 $('jets').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.k)};
 let peek;for(const ev of['mouseover','focusin'])$('places').addEventListener(ev,e=>{const b=e.target.closest('button');clearTimeout(peek);if(b)peek=setTimeout(()=>{if(mode=='menu'&&place!=b.dataset.i)spawn(+b.dataset.i)},150)});
 addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.code;
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.id=='coord')return;const k=e.code; // sedang mengetik koordinat: jangan dianggap tombol game
   if(mode=='fly'&&/^(Space|Arrow)/.test(k))e.preventDefault();
   if(e.repeat)return;K.add(k);padOn=false;act(k);
 });
@@ -669,7 +692,7 @@ function frame(){
   pose(now);camera(dt,now);hud();noise();
 }
 $('waktu').onclick=gantiMalam;spawn(0);
-window.game={lamps,NAV,get kokpit(){return{m:kok,n:kn,kv}},get malam(){return malam},MOON,pad,pick,pose,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
+window.game={coord,lamps,NAV,get kokpit(){return{m:kok,n:kn,kv}},get malam(){return malam},MOON,pad,pick,pose,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
 // tiap model dimuat waktu pertama dipilih, lalu disimpan
 function getModel(k){return cache[k]??=(async()=>{
   const file=JETS[k]?.file??k,t=$(file).textContent.trim(),b=t?Uint8Array.from(atob(t),c=>c.charCodeAt(0)):new Uint8Array(await(await fetch(`medan://pc/${file}.glb`)).arrayBuffer());
@@ -681,7 +704,7 @@ function getModel(k){return cache[k]??=(async()=>{
   if(k=='kokpit')return{m,n:Object.fromEntries(['umum','umumRusia','stikTengah','stikSamping','gas',...Object.values(JETS).map(x=>x.file)].map(q=>[q,m.getNode(q)]))};
   return{m,n:Object.fromEntries(['body','stabL','stabR','wingL','wingR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR',...SIRIP].map(q=>[q,m.getNode(q)]))};
 })()}
-const lock=x=>document.querySelectorAll('#places button,#jets button').forEach(b=>b.disabled=x);
+const lock=x=>document.querySelectorAll('#places button,#jets button,#find button').forEach(b=>b.disabled=x);
 async function pick(k){ // dari menu saja: pesawat dipasang ulang di tempat mulai karena tinggi rodanya beda
   const f=document.activeElement;lock(true);$('load').textContent=`Menyiapkan ${k}...`;
   try{const{m,n}=await getModel(k);if(model)model.show=false;model=m;nodes=n;m.show=true;jet=JETS[k];spawn(place);

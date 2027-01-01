@@ -12,7 +12,7 @@ G.spawn(7);w=run(60,{pitch:0},()=>0);ok('tinggi 8200',!w&&G.J.V>100,km().toFixed
 G.spawn(2);G.J.thr=0;w=run(60,{pitch:1},()=>-9e3);ok('stall tetap waras',isFinite(G.J.V)&&G.J.V<400,km().toFixed(0)+' a '+(G.J.a*57.3).toFixed(0));
 G.spawn(2);w=run(1.7,{roll:1},gr);const L=G.J;ok('D = sayap kanan turun',true,JSON.stringify(L.u.map(x=>+x.toFixed(2))));
 const e=G.enu(106.8272,-6.215).e;G.spawn(2);run(.3,{roll:1},gr);ok('D miring ke timur (kanan)',G.J.u.reduce((s,v,i)=>s+v*e[i],0)>.1,G.J.u.reduce((s,v,i)=>s+v*e[i],0).toFixed(2));
-G.spawn(2);run(1,{yaw:-1},gr);ok('E ke kanan',G.J.f.reduce((s,v,i)=>s+v*e[i],0)>.02,'');G.spawn(2);run(.5,{pitch:1},gr);ok('S naik',G.J.f.reduce((s,v,i)=>s+v*G.enu(106.8272,-6.215).u[i],0)>.05,'');
+G.spawn(2);run(1,{yaw:-1},gr);ok('E ke kanan',G.J.f.reduce((s,v,i)=>s+v*e[i],0)>.02,'');G.spawn(2);run(.5,{pitch:1},gr);ok('pitch + naik',G.J.f.reduce((s,v,i)=>s+v*G.enu(106.8272,-6.215).u[i],0)>.05,'');
 // setir di landasan: D dan E harus ke kanan
 for(const[n,c]of[['D',{roll:1}],['E',{yaw:-1}]]){G.spawn(0);run(60,{thr:1},gr,j=>j.V>10);const f0=G.J.f,U=G.enu(...G.RA).u;run(1,c,gr);const f=G.J.f,x=U[0]*(f[1]*f0[2]-f[2]*f0[1])+U[1]*(f[2]*f0[0]-f[0]*f0[2])+U[2]*(f[0]*f0[1]-f[1]*f0[0]);ok(n+' di landasan ke kanan',G.J.ground&&x>.05,x.toFixed(2))}
 // pendaratan otomatis sederhana
@@ -22,6 +22,10 @@ const Q=G.geo(G.J.p),q=G.runway(Q.longitude*57.29578,Q.latitude*57.29578);ok('me
 G.spawn(2);w=run(60,{pitch:-.5},gr);ok('nabrak terdeteksi',!!w,w);
 for(const k of['7/101/66','10/815/529','13/6526/4237'])ok('medan dari PC '+k,(await fetch('medan://pc/'+k+'.png')).status==200,'');
 ok('medan luar Jawa dari internet',(await fetch('medan://pc/10/759/428.png')).status==204,'');
+// tombol sungguhan, dari keydown sampai gerak jet
+for(const[k,arah,s]of[['KeyW','naik',1],['ArrowUp','naik',1],['KeyS','naik',-1],['ArrowDown','naik',-1],['KeyD','kanan',1],['ArrowRight','kanan',1],['KeyA','kanan',-1],['ArrowLeft','kanan',-1]]){
+ G.spawn(2);const{e,u}=G.enu(106.8272,-6.215),[v,w]=arah=='naik'?['f',u]:['u',e];dispatchEvent(new KeyboardEvent('keydown',{code:k}));G.sim(.3);dispatchEvent(new KeyboardEvent('keyup',{code:k}));
+ const x=s*G.J[v].reduce((t,c,i)=>t+c*w[i],0);ok(k+(s>0?' ':' lawan ')+arah,x>.02,x.toFixed(2))}
 // layar memuat: fisika diam dulu, lalu jalan sendiri (paling lama 10 detik). M: uji tanpa suara
 dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'}));G.fly(2);await new Promise(r=>setTimeout(r,200));ok('memuat dulu, jet diam',G.mode=='load'&&G.J.t==0,G.mode);
 for(const t=Date.now();G.mode=='load'&&Date.now()-t<13e3;)await new Promise(r=>setTimeout(r,100));ok('sesudah memuat langsung terbang',G.mode=='fly',G.mode);

@@ -18,15 +18,18 @@ h1{font-size:44px;line-height:1;margin:0 0 6px;font-weight:800}
 h2{font-size:18px;margin:22px 0 8px}
 p{margin:0 0 10px}
 button{font:inherit;color:var(--ink);background:#22313a;border:0;border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;text-align:left}
-button:hover{background:#31454f}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button:hover{background:#31454f}button:focus-visible,.pad button:focus{outline:3px solid var(--hot);outline-offset:2px}
 button:disabled{opacity:.45;cursor:wait}
-#places{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#waktu{width:100%;margin-bottom:14px;text-align:center}#waktu[aria-pressed=true]{background:var(--hud);color:#04140c}
+#places{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}#jets button{padding:8px 2px;text-align:center}#jets [aria-pressed=true]{background:var(--hud);color:#04140c}
 #places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
 #places button:first-child{grid-column:1/-1;background:var(--hot);color:#1a0b02}#places button:first-child span{color:#3b1a05}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-weight:600;color:var(--hud)}dd{margin:0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:2px 12px 2px 0;font-weight:400}td{font-weight:600;color:var(--hud)}tr:first-child td{color:#b9c6cc}.asli{margin-bottom:10px}.asli th{white-space:nowrap}.asli th,.asli td{padding-right:8px}
+#help{position:absolute;inset:0;padding:28px max(26px,50vw - 540px);background:var(--panel);overflow:auto}#help .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:0 48px}
 #msg{position:absolute;left:50%;top:78%;transform:translateX(-50%);text-align:center;font-size:20px;font-weight:600;text-shadow:0 1px 6px #000;pointer-events:none;width:min(90vw,640px)}
 #wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;background:#0b1216;font-size:24px;font-weight:600;text-align:center}#wait small{font-size:16px;font-weight:400;color:#b9c6cc}
 #crash{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#4a1206cc;text-align:center}
+body.kokpit #msg{top:49%}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -34,30 +37,62 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
 <div id="globe"></div>
 <canvas id="hud"></canvas>
 <div id="msg" role="status"></div>
-<div id="wait" role="status" hidden><span id="where"></span><small>Esc: kembali ke menu</small></div>
-<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). F-22: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
+<div id="wait" role="status" hidden><span id="where"></span><small>Esc atau tombol Menu: kembali ke menu</small></div>
+<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). Lampu kota: NASA. Pesawat: <a id="oleh" href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a id="lisensi" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, diubah.</span><div id="cz"></div></div>
 <section id="menu">
   <h1>Raptor 1:1</h1>
   <p id="load">Menyiapkan bumi dan pesawat...</p>
+  <div id="jets" role="group" aria-label="Pilih pesawat"></div>
+  <button id="waktu" aria-pressed="false">Malam (N)</button>
   <div id="places"></div>
-  <h2>Kontrol</h2>
-  <dl>
-    <dt>S / W</dt><dd>hidung naik / turun</dd>
-    <dt>A / D</dt><dd>miring kiri / kanan</dd>
-    <dt>Q / E</dt><dd>belok ekor, dan setir di landasan</dd>
-    <dt>X / Z</dt><dd>gas tambah / kurang</dd>
-    <dt>Spasi</dt><dd>tahan untuk afterburner</dd>
-    <dt>B</dt><dd>rem</dd>
-    <dt>G</dt><dd>roda</dd>
-    <dt>C</dt><dd>ganti kamera, geser mouse untuk melihat sekeliling</dd>
-    <dt>R / Esc</dt><dd>ulang / menu</dd>
-    <dt>M / V</dt><dd>suara / mutu gambar</dd>
-  </dl>
-  <h2>Lepas landas</h2>
-  <p>Tahan Spasi, tunggu 260 km/j, tahan S sebentar, lalu tekan G.</p>
+  <div id="info">
+  <div><h2>Kontrol</h2>
+  <table>
+    <tr><th></th><td>Keyboard</td><td>Xbox</td></tr>
+    <tr><th>Hidung naik / turun</th><td>W / S, panah atas / bawah</td><td>Stik kiri atas / bawah</td></tr>
+    <tr><th>Miring kiri / kanan</th><td>A / D, panah kiri / kanan</td><td>Stik kiri ke samping</td></tr>
+    <tr><th>Belok ekor, setir di landasan</th><td>Q / E</td><td>LB / RB</td></tr>
+    <tr><th>Gas tambah / kurang</th><td>X / Z</td><td>RT / LT</td></tr>
+    <tr><th>Afterburner</th><td>tahan Spasi</td><td>tahan A</td></tr>
+    <tr><th>Rem</th><td>tahan B</td><td>tahan B</td></tr>
+    <tr><th>Manuver ekstrem, hidung boleh jauh mendongak</th><td>tahan T</td><td>tahan tekan stik kiri</td></tr>
+    <tr><th>Roda naik / turun</th><td>G</td><td>X</td></tr>
+    <tr><th>Sayap F-14: otomatis, dilipat, dibuka</th><td>F</td><td>tekan stik kanan</td></tr>
+    <tr><th>Ganti kamera: belakang, kokpit, jauh</th><td>C</td><td>Y</td></tr>
+    <tr><th>Lihat sekeliling</th><td>klik dan geser mouse</td><td>Stik kanan</td></tr>
+    <tr><th>Kamera dekat / jauh</th><td>roda mouse</td><td>-</td></tr>
+    <tr><th>Ulang dari awal</th><td>R</td><td>View</td></tr>
+    <tr><th>Kembali ke menu</th><td>Esc</td><td>Menu</td></tr>
+    <tr><th>Bantuan, game berhenti dulu</th><td>H</td><td>D-pad atas</td></tr>
+    <tr><th>Pilih tempat di menu</th><td>klik</td><td>D-pad, lalu A</td></tr>
+    <tr><th>Pilih pesawat di menu</th><td>klik</td><td>LB / RB</td></tr>
+    <tr><th>Siang / malam. Awalnya ikut jam di tempat itu</th><td>N</td><td>D-pad bawah (di menu: Y)</td></tr>
+    <tr><th>Lampu pesawat</th><td>L</td><td>D-pad kiri</td></tr>
+    <tr><th>Suara</th><td>M</td><td>-</td></tr>
+    <tr><th>Mutu gambar</th><td>V</td><td>-</td></tr>
+    <tr><th>Layar penuh (aplikasi)</th><td>F11</td><td>-</td></tr>
+  </table></div>
+  <div><h2>Lepas landas</h2>
+  <p>Tahan Spasi (A di controller) dan tunggu 260 km/j. Tahan W (stik kiri ke atas) sebentar sampai terangkat, lalu tekan G (X) untuk melipat roda.</p>
+  <h2>Belok</h2>
+  <p>Miringkan jet dengan A / D, lalu tahan W supaya berbelok. Jet tidak kembali datar sendiri, jadi miringkan balik sesudahnya.</p>
+  <h2>Manuver ekstrem</h2>
+  <p>Pelankan jet sampai sekitar 450 km/j, lalu tahan T dan W bersamaan (tekan stik kiri sambil didorong ke atas). Hidung mendongak jauh sementara jet tetap melaju ke depan. Lepas keduanya supaya hidung turun lagi, lalu tambah gas. Su-57 dan MiG-29 paling jauh, F-22 dan Su-57 tetap bisa dikemudikan waktu sangat pelan karena noselnya membelok. F-16 dan SR-71 tidak bisa. Lakukan di atas 1.000 m.</p>
   <h2>Mendarat</h2>
-  <p>Roda turun, 260 sampai 300 km/j, hidung sedikit naik, turun pelan. Sesudah menyentuh tanah, tahan Z dan B.</p>
+  <p>Roda turun, 260 sampai 300 km/j, sayap datar, hidung sedikit naik. Turun pelan: lebih dari 7 m/s waktu menyentuh tanah berarti nabrak. Sesudah menyentuh tanah, tahan Z dan B (LT dan B).</p>
+  <h2>Kalau muncul STALL</h2>
+  <p>Jet terlalu pelan atau hidung terlalu tinggi. Turunkan hidung dan tambah gas.</p>
+  <h2>Membaca layar</h2>
+  <p>Kiri: kecepatan, Mach, dan beban G. Kanan: tinggi dari laut, tinggi dari tanah, dan laju naik atau turun. Di kokpit, gas, roda, dan jarak ke Halim pindah ke layar panel. Atas: arah (U, T, S, B). Lingkaran kecil di tengah: ke mana jet sebenarnya bergerak. Kiri bawah: gas dan roda.</p></div>
+  <div><h2>Data pesawat asli</h2>
+  <p>Jet di game disetel ke angka ini. Kecepatan dalam Mach, 1 = kecepatan suara.</p>
+  <table class="asli"><tr><th></th><td>Puncak</td><td>Dekat laut</td><td>Tanpa after&shy;burner</td><td>Panjat, m/s</td><td>G</td></tr></table>
+  <p>Puncak dicapai di sekitar 11.500 m, SR-71 di 24.000 m. Tanda - berarti datanya tidak ketemu. "di bawah 1" adalah perkiraan, karena tidak ada catatan jet itu bisa lebih cepat dari suara tanpa afterburner. Kalau sumbernya beda-beda, dipakai tengahnya (panjat F-15 dan kecepatan F-18 dekat laut). Di game, panjat disetel di dekat laut pada Mach 0,85.</p>
+  <p>G F-14 mengikuti batas antara aturan armada (6,5) dan rancangannya (7,5). G SR-71, kecepatan berguling, dan sudut manuver ekstrem adalah perkiraan.</p>
+  <p>Sumber: Wikipedia (F-22, F-14, F-15, F-18, Su-57, SR-71), Aerospaceweb (F-14, F-15, F-16, F-18), AeroCorner (F-35, Su-57), MiGFlug (MiG-29). Data umum, bukan buku manual resmi.</p></div>
+  </div>
 </section>
+<section id="help" hidden><h1>Bantuan</h1><p>Game berhenti dulu. Tekan H atau Esc (D-pad atas di controller) untuk lanjut terbang.</p></section>
 <section id="crash" hidden><h1>Nabrak</h1><p id="why"></p><button id="again">Ulangi dari titik awal</button></section>
 
 <script>window.CESIUM_BASE_URL='https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/'</script>
@@ -138,7 +173,68 @@ const W=new C.CesiumWidget('globe',{baseLayer:new C.ImageryLayer(new C.UrlTempla
   credit:'Citra: Esri, Maxar, Earthstar Geographics'})),terrainProvider:terrain,creditContainer:'cz',msaaSamples:1,shouldAnimate:false});
 const S=W.scene,G=S.globe,cam=S.camera;
 S.screenSpaceCameraController.enableInputs=false;G.depthTestAgainstTerrain=true;cam.frustum.near=.5;
-S.shadowMap.maximumDistance=120;S.shadowMap.darkness=.45;G.shadows=C.ShadowMode.RECEIVE_ONLY;
+S.shadowMap.maximumDistance=120;S.shadowMap.darkness=.45;G.shadows=C.ShadowMode.RECEIVE_ONLY;G.dynamicAtmosphereLightingFromSun=true;
+
+// ---------- malam: foto satelit digelapkan, bulan purnama jadi sumber cahaya, lampu kota digambar sendiri
+// Terangnya kota dari NASA Black Marble, tapi cuma 600 m per piksel. Jadi itu dipakai sebagai peta kepadatan, lampunya ditaburkan di atasnya
+const LZ=8,glow=new Map();
+function cityGlow(x,y,z){ // terang 0-1 dari gambar NASA
+  const k=`${z}/${y}/${x}`,p=glow.get(k)??(async()=>{
+    const r=await fetch(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/2012/GoogleMapsCompatible_Level8/${k}.jpg`);if(!r.ok)throw Error('lampu kota '+r.status);
+    const b=await createImageBitmap(await r.blob());cx.drawImage(b,0,0);const d=cx.getImageData(0,0,256,256).data;
+    return Float32Array.from({length:65536},(_,i)=>clamp((d[i*4]-25)/230,0,1)); // merah saja: daratan gelap di gambar ini biru
+  })();
+  glow.set(k,p);p.catch(()=>glow.delete(k));return p;
+}
+const hash=(i,j,n)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(n,974634777);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/2**32};
+const bulb=[[255,186,104],[255,226,190]].map(([r,g,b])=>{const c=document.createElement('canvas');c.width=c.height=32;const t=c.getContext('2d'),q=t.createRadialGradient(16,16,0,16,16,16);
+  q.addColorStop(0,'#fff');q.addColorStop(.35,`rgba(${r},${g},${b},1)`);q.addColorStop(.6,`rgba(${r},${g},${b},.35)`);q.addColorStop(1,`rgba(${r},${g},${b},0)`);t.fillStyle=q;t.fillRect(0,0,32,32);return c});
+async function lamps(x,y,z){
+  const s=Math.max(0,z-LZ),n=1<<s,d=await cityGlow(x>>s,y>>s,z-s),ox=x%n*256/n,oy=y%n*256/n;
+  const at=(px,py)=>{const u=clamp(ox+px/n-.5,0,255),v=clamp(oy+py/n-.5,0,255),a=Math.min(254,u|0),b=Math.min(254,v|0),k=b*256+a,l=p=>d[p]+(d[p+1]-d[p])*(u-a);return l(k)+(l(k+256)-l(k))*(v-b)};
+  const c=document.createElement('canvas');c.width=c.height=256;const t=c.getContext('2d');
+  const m=t.createImageData(256,256),far=!s?.85:z<14?.4:.22; // pendar rata; dari jauh ini saja yang kelihatan
+  for(let i=0;i<65536;i++){const I=at(i%256+.5,(i>>8)+.5);m.data[i*4]=255;m.data[i*4+1]=178;m.data[i*4+2]=96;m.data[i*4+3]=I*I*far*255}
+  t.putImageData(m,0,0);if(z<10)return c;
+  // petak lampu 38 m (tingkat 20); dari jauh petaknya dibesarkan. Baris tertentu jadi jalan, dan digeser sinus supaya jalannya tidak lurus kaku
+  const g=Math.min(20,z+6),w=256>>g-z,N2=1<<g-z,X=x*N2,Y=y*N2,near=z>11&&Math.hypot(...(({longitude:a,latitude:b})=>[a/rad-RA[0],b/rad-RA[1]])(C.Rectangle.center(scheme.tileXYToRectangle(x,y,z))))<.2;
+  t.globalCompositeOperation='lighter';
+  for(let j=Y-4;j<Y+N2+4;j++)for(let i=X-4;i<X+N2+4;i++){
+    const road=i%5==0&&hash(i,j>>4,6)<.7||j%7==0&&hash(i>>4,j,7)<.7,h=hash(i,j,1),px=(i-X+.5+2.5*Math.sin(j/23)+1.3*Math.sin(j/6.7+i/40)+(road?0:hash(i,j,2)-.5))*w,py=(j-Y+.5+2.5*Math.sin(i/31)+1.3*Math.sin(i/8.3-j/37)+(road?0:hash(i,j,3)-.5))*w;
+    if(px<-16||py<-16||px>272||py>272)continue;
+    const I=at(px,py);if(h>I*(road?1.6:.35+.3*Math.sin(i/9+j/13)*Math.sin(j/7-i/17)))continue; // ada kampung padat, ada yang sepi
+    if(near){const k=(x+px/256)/2**z*360-180,q=Math.atan(Math.sinh(Math.PI*(1-2*(y+py/256)/2**z)))/rad;if(runway(k,q).d<150)continue}
+    const r=Math.max(2.8,w*(road?.6:.4)*(.6+hash(i,j,4)*.8));t.globalAlpha=road?1:.8;t.drawImage(bulb[hash(i,j,5)<.25?1:0],px-r,py-r,r*2,r*2);
+  }
+  return c;
+}
+const kota=new C.UrlTemplateImageryProvider({url:'lampu',maximumLevel:17,credit:'Lampu kota: NASA EOSDIS GIBS, Black Marble 2012'});kota.requestImage=lamps;
+const foto=W.imageryLayers.get(0),lampu=W.imageryLayers.addImageryProvider(kota);
+// lampu landasan Halim: tepi putih, ujung 06 hijau, ujung 24 merah, dan deretan penuntun sebelum landasan
+const landas=S.primitives.add(new C.PointPrimitiveCollection());
+{const put=(s,o,c,z=5)=>landas.add({position:C.Cartesian3.fromDegrees(RA[0]+(RV[0]*s+RV[1]*o)/RL/KX,RA[1]+(RV[1]*s-RV[0]*o)/RL/KY,RH+.6),color:C.Color.fromCssColorString(c),pixelSize:z,scaleByDistance:new C.NearFarScalar(200,1.3,8e3,.35)});
+ for(let s=0;s<=RL;s+=60)for(const o of[-24,24])put(s,o,'#fff3d6');
+ for(let o=-24;o<=24;o+=6){put(-3,o,'#39ff7a',6);put(RL+3,o,'#ff3b30',6)}
+ for(let s=-30;s>=-240;s-=30)for(const o of[-4,0,4])put(s,o,'#fff')}
+let malam=false,pilihan=null; // pilihan: dari tombol N, null = otomatis ikut jam sungguhan di tempat itu
+const gelap=lon=>{const h=(Date.now()/36e5+lon/15)%24;return h<6||h>=18},bujur=()=>geo(J.p).longitude/rad;
+const gantiMalam=()=>{const on=!malam;pilihan=on==gelap(bujur())?null:on;setMalam(on)}; // balik ke yang sama dengan jamnya = otomatis lagi
+const SUN=S.light,MOON=new C.DirectionalLight({direction:new C.Cartesian3(1,0,0),color:new C.Color(.8,.88,1),intensity:.55});
+function sky(lon){ // siang: 9 pagi waktu setempat. Malam: jam 9 malam tanggal 22 Januari 2027, purnama dan bulannya sudah tinggi
+  const d=C.JulianDate.fromIso8601(malam?'2027-01-22T21:00:00Z':'2027-01-01T09:00:00Z'),t=W.clock.currentTime=C.JulianDate.addSeconds(d,-lon/15*3600,d);
+  if(malam){const m=C.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(t),R=C.Transforms.computeIcrfToFixedMatrix(t)??C.Transforms.computeTemeToPseudoFixedMatrix(t);
+    MOON.direction=C.Cartesian3.negate(C.Cartesian3.normalize(C.Matrix3.multiplyByVector(R,m,m),m),m)}
+  S.light=malam?MOON:SUN;
+}
+function setMalam(on){
+  malam=on;lampu.show=landas.show=G.enableLighting=on; // enableLighting: tanpa ini langit dan kabut tetap terang
+  foto.brightness=on?.26:1;foto.saturation=on?.45:1;
+  $('waktu').ariaPressed=on;$('waktu').textContent=`${on?'Malam':'Siang'}, ${pilihan==null?'otomatis ikut jam di sana':'pilihanmu'} (N)`;
+  for(const k in cache)cache[k].then(({m})=>shine(m),()=>0);
+  sky(bujur());
+}
+const shine=m=>m.imageBasedLighting.imageBasedLightingFactor=malam?new C.Cartesian2(.25,.25):new C.Cartesian2(1.7,1.7);
+const cache={}; // model pesawat yang sudah dimuat
 
 // ---------- tekstur tanah: foto satelit cuma 0,6 m per piksel, jadi buram dari dekat. Ditambah bintik halus yang hilang di kejauhan
 const grain=(()=>{
@@ -151,7 +247,7 @@ const grain=(()=>{
   const g=c.getContext('2d'),d=g.createImageData(n,n);for(let i=0;i<n*n;i++){d.data.fill(clamp(128+o[i]*130,0,255),i*4,i*4+3);d.data[i*4+3]=255}g.putImageData(d,0,0);
   const t=new C.Texture({context:S.context,source:c});t.generateMipmap();
   t.sampler=new C.Sampler({wrapS:C.TextureWrap.REPEAT,wrapT:C.TextureWrap.REPEAT,minificationFilter:C.TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,maximumAnisotropy:8});
-  const m=new C.Material({translucent:false,fabric:{uniforms:{bintik:C.Material.DefaultImageId,timur:new C.Cartesian3(1,0,0),utara:new C.Cartesian3(0,1,0),geser:new C.Cartesian2()},source:`
+  const m=new C.Material({translucent:false,fabric:{uniforms:{bintik:C.Material.DefaultImageId,timur:new C.Cartesian3(1,0,0),utara:new C.Cartesian3(0,1,0),geser:new C.Cartesian2(),terang:1},source:`
 czm_material czm_getMaterial(czm_materialInput m){
   czm_material o=czm_getDefaultMaterial(m);
   float d=length(m.positionToEyeEC);
@@ -159,7 +255,7 @@ czm_material czm_getMaterial(czm_materialInput m){
   vec2 p=vec2(dot(w,timur),dot(w,utara))+geser; // meter; semua ukuran ulangan di bawah harus membagi habis 32
   float a=(texture(bintik,p/4.).r-.5)*(1.-smoothstep(30.,160.,d)),b=(texture(bintik,p.yx/32.).r-.5)*(1.-smoothstep(250.,1400.,d));
   float k=(a*.65+b*.75)*smoothstep(.2,1.5,m.height); // laut (tinggi 0) tetap polos
-  o.diffuse=k>0.?vec3(.8,.78,.68):vec3(.03,.04,.02);o.alpha=min(abs(k),.5);
+  o.diffuse=k>0.?vec3(.8,.78,.68)*terang:vec3(.03,.04,.02);o.alpha=min(abs(k),.5);
   return o;
 }`}});
   m.uniforms.bintik=t;return m;
@@ -178,17 +274,59 @@ const PLACES=[
  ['Everest','Atap dunia',86.86,27.86,8200,55],
  ['Grand Canyon','Terbang di dalam ngarai',-112.20,36.20,2000,120],
 ];
-const HG=2.04; // HG: tinggi titik berat dari tanah saat roda turun
-let J=null,place=0,since=0,calm=0,mode='menu',view=0,model=null,muted=false;
+// ---------- pesawat. hg: tinggi titik berat dari tanah saat roda turun (m), eye: mata pilot (depan, atas), dari build_lain.py atau build_unduhan.py (MiG-29, Su-57, dan SR-71 dimundurkan sampai ke kursi)
+// A: luas sayap termasuk badan yang ikut mengangkat (m2), m: massa (kg), dry/ab: dorongan tanpa afterburner dan tambahannya (N). Semua angka kira-kira
+// kokpit: lubang kanopi di badan pesawat, dihitung dari mata pilot (setengah lebar, ujung belakang, ujung depan). Dua yang pertama harus sama dengan W dan zb di build_kokpit.py
+// nav: letak lampu (kiri, atas, depan) di ujung sayap kiri dan pucuk ekor tegak kiri, diukur dari file model; yang kanan dicerminkan
+// lipat: sudut lipat sayap paling jauh, cuma F-14
+// cd: pengali hambatan, naik: seberapa cepat tenaga turun di udara tipis, gm: G paling besar, rr: pengali laju miring, jauh: pengali jarak kamera
+// am: batas dongakan hidung (rad) selama tombol manuver ditahan, tv: kuatnya nosel yang bisa membelok. Tanpa am: tidak bisa manuver ekstrem
+// asli: data pesawat sungguhan: Mach puncak di tempat tinggi, Mach di dekat laut, Mach tanpa afterburner (0 = di bawah kecepatan suara), panjat m/s. null = datanya tidak ada.
+// Tabel di bantuan dan setel() sama-sama memakai asli, jadi dry dan ab cuma perbandingan awal
+// oleh: pembuat, halaman, lisensi, alamat lisensi. Yang tidak punya: koleksi bohmerang, CC BY 4.0
+const SF='https://sketchfab.com/3d-models/',CCL='https://creativecommons.org/licenses/',BY='CC BY 4.0',BYU=CCL+'by/4.0/',NC='CC BY-NC-SA 4.0',NCU=CCL+'by-nc-sa/4.0/';
+const JETS={
+ 'F-22':{file:'jet',nav:[6.77,-.11,-1.24,2.98,3.15,-3.09],hg:2.04,eye:[7.75,1.13],kokpit:[.345,-1.65,1.45],A:78,m:27000,dry:232e3,ab:90e3,asli:[2.25,1.21,1.76,null],gm:9,am:1.05,tv:.8},
+ 'F-14':{file:'f14',nav:[9.75,.42,-1.76,1.65,2.85,-5.97],hg:2.72,eye:[7.61,1.14],kokpit:[.34,-2.8,1.55],A:80,m:27000,dry:148e3,ab:120e3,asli:[2.34,1.2,0,152],gm:7,rr:.75,am:.85,lipat:48*rad},
+ 'F-15':{file:'f15',nav:[6.49,.05,-1.86,1.69,3.41,-5.95],hg:2.39,eye:[7.1,1.2],kokpit:[.375,-2.75,1.4],A:60,m:24000,dry:158e3,ab:101e3,asli:[2.5,1.2,0,297],gm:9,rr:.95,am:.7,oleh:['Muhamad Mirza Arrafi',SF+'mcdonnell-douglas-f-15-eagle-fighter-jet-703a300c4e0546429a9f9038b3344a5d',BY,BYU]},
+ 'F-16':{file:'f16',nav:[4.69,.01,.26,0,3.31,-5.2],hg:1.88,eye:[5.25,.91],kokpit:[.32,-2.1,1.15],A:30,m:12000,dry:76e3,ab:51e3,asli:[2.05,1.2,0,254],gm:9,rr:1.3},
+ 'F-18':{file:'f18',nav:[6.51,.05,-.31,1.82,3.02,-4.68],hg:2.42,eye:[6.22,1.16],kokpit:[.345,-2.85,1.55],A:50,m:20000,dry:116e3,ab:80e3,asli:[1.8,1.08,0,228],gm:7.5,rr:1.05,am:.9},
+ 'F-35':{file:'f35',nav:[6.57,-.01,-1.42,2.34,2.69,-5.01],hg:2.55,eye:[6.76,.82],kokpit:[.4,-1.95,1.1],A:46,m:19500,dry:125e3,ab:66e3,asli:[1.6,1.06,0,203],gm:9,rr:.9,am:.87},
+ 'MiG-29':{file:'mig29',nav:[5.68,-.05,-2.28,1.99,2.87,-4.66],hg:1.86,eye:[5.5,1.1],kokpit:[.35,-1.15,1.25],A:45,m:15000,dry:100e3,ab:63e3,asli:[2.25,1.22,0,330],gm:9,rr:1.15,am:1.3,oleh:['bohmerang',SF+'mig-29-fighter-jet-free-0a21787096244220b246ec8747e7b09c',NC,NCU]},
+ 'Su-57':{file:'su57',nav:[7.08,-.09,-2.16,3.34,2.17,-3.93],hg:2.41,eye:[8.3,1.08],kokpit:[.46,-1.05,1.35],A:80,m:25000,dry:186e3,ab:108e3,asli:[2,1.1,1.3,325],gm:9,am:1.4,tv:1,oleh:['bohmerang',SF+'sukhoi-su-57-felon-fighter-jet-free-59995d6f34ba4bb7990195be3a745fc5',NC,NCU]},
+ // Lisensi SR-71 melarang filenya disebar, jadi src/sr71.glb cuma ada di PC pemilik. Tanpa file itu tombolnya hilang
+ 'SR-71':{file:'sr71',nav:[8.34,-.62,-6.14,3.47,2.72,-6.29],hg:3.03,eye:[16.8,-.1],kokpit:[.37,-1.05,1.1],A:167,m:45000,dry:222e3,ab:80e3,cd:.35,naik:.35,asli:[3.2,null,null,60],gm:3,rr:.4,jauh:1.7,oleh:['helijah',SF+'lockheed-sr-71-blackbird-1850c7bb7ac54902bd9868381ff8b652','Sketchfab Standard','https://sketchfab.com/licenses']},
+};
+for(const k in JETS)if(!$(JETS[k].file))delete JETS[k];
+// hambatan (koefisien) dan dorongan (N) pada kecepatan tertentu. wv: hambatan dekat kecepatan suara, kd dan kt: perubahan tenaga di atas Mach 0,9 tanpa dan dengan afterburner
+const suara=h=>Math.max(295,340-h*.0041),udara=h=>1.225*Math.exp(-h/8600);
+const hambat=({cd=1,wv=.03*cd},M,CL,sweep)=>.019*cd+.115*CL*CL+wv*(1-.35*sweep)*clamp((M-.9)/.2,0,1);
+const dorong=({dry,ab:AB,naik=.7,kd=0,kt=0,asli},M,rho,thr,ab)=>{const x=Math.max(0,M-.9);
+  return Math.pow(rho/1.225,naik)*(thr*dry*Math.max(.4,1+kd*x)*(1-ab)+ab*(thr*dry+AB)*(1+kt*x))*clamp((asli[0]+.15-M)/.1,0,1)}; // lewat batas aslinya: tenaga habis
+// setel dorongan dan hambatan supaya terbang datar berhenti tepat di angka asli
+function setel(j){
+  const[puncak,laut,kering,panjat]=j.asli,{A,m}=j,tinggi=puncak>3?24e3:11500;
+  const D=(h,M)=>{const V=M*suara(h),Q=.5*udara(h)*V*V;return Q*A*hambat(j,M,m*9.81/(Q*A),j.lipat?autoSweep(M):0)};
+  if(panjat){const k=(panjat*m*9.81/(.85*suara(300))+D(300,.85))/dorong(j,.85,udara(300),1,1);j.dry*=k;j.ab*=k}
+  const pas=(k,h,M,ab)=>{j[k]=0;j[k]=(D(h,M)/dorong(j,M,udara(h),1,ab)-1)/(M-.9)};
+  for(let i=0;i<30;i++){ // wv dan kt saling memengaruhi
+    pas('kt',tinggi,puncak,1);
+    if(laut){const T=dorong(j,laut,udara(300),1,1);j.wv=0;const a=D(300,laut);j.wv=1;j.wv=Math.max(.01,(T-a)/(D(300,laut)-a))}
+  }
+  pas('kd',11500,kering||.95,0);
+}
+let jet=JETS['F-22'],J=null,place=0,since=0,calm=0,mode='menu',view=0,model=null,muted=false;
+// sayap F-14: 0 terbuka, 1 terlipat penuh. Otomatis melipat antara Mach 0,6 dan 1. J.wing: 0 otomatis, 1 dilipat, 2 dibuka
+const autoSweep=m=>clamp((m-.6)/.4,0,1);
+for(const k in JETS)setel(JETS[k]);
 function spawn(i){
   place=i;let[, ,lon,lat,h,hd]=PLACES[i],v=230,gear=0,thr=.45;hd*=rad;
-  if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+HG;hd=RHDG;v=0;gear=1;thr=0}
+  if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+jet.hg;hd=RHDG;v=0;gear=1;thr=0}
   if(i==1){lon=RA[0]-Math.sin(RHDG)*1e4/KX;lat=RA[1]-Math.cos(RHDG)*1e4/KY;h=RH+560;hd=RHDG;v=90;gear=1;thr=.35}
   preload(lon,lat);preload(lon+Math.sin(hd)*8e3/(KY*Math.cos(lat*rad)),lat+Math.cos(hd)*8e3/KY,1); // 8 km di depan hidung
   const{e,n,u}=enu(lon,lat),f=add(mul(e,Math.sin(hd)),n,Math.cos(hd));
-  J={p:ecef(lon,lat,h),v:mul(f,v),f,u,q:0,r:0,y:0,thr,ab:0,gear,gearPos:gear,ground:i==0,g:1,a:0,V:v,gh:RH,sink:0,t:0,h,agl:h-RH,mach:0};
-  // 9 pagi waktu setempat, supaya terangnya selalu pas
-  const d=C.JulianDate.fromIso8601('2027-01-01T09:00:00Z');W.clock.currentTime=C.JulianDate.addSeconds(d,-lon/15*3600,d);
+  J={p:ecef(lon,lat,h),v:mul(f,v),f,u,q:0,r:0,y:0,thr,ab:0,gear,gearPos:gear,ground:i==0,g:1,a:0,V:v,gh:RH,sink:0,t:0,h,agl:h-RH,mach:0,wing:0,sweep:jet.lipat?autoSweep(v/340):0};
+  setMalam(pilihan??gelap(lon));
   camF=f;camU=u;orbit=[0,0];gE=e;gN=n;
 }
 const K=new Set();
@@ -196,28 +334,32 @@ const key=(...k)=>k.some(x=>K.has(x))?1:0;
 
 // ---------- fisika. Laju putar dikendalikan komputer terbang, gaya tetap dihitung sungguhan
 function step(j,c,dt,ground){
-  const P=geo(j.p),h=P.height,{u:U}=enu(P.longitude/rad,P.latitude/rad),rho=1.225*Math.exp(-h/8600),V=len(j.v),mach=V/Math.max(295,340-h*.0041);
+  const P=geo(j.p),h=P.height,{u:U}=enu(P.longitude/rad,P.latitude/rad),rho=udara(h),V=len(j.v),mach=V/suara(h);
   const L=cross(j.u,j.f); // kiri
   const vf=dot(j.v,j.f),vu=dot(j.v,j.u),vl=dot(j.v,L);
-  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.atan2(vl,Math.max(1,vf)):0,Q=.5*rho*V*V,A=78,m=27000;
+  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.asin(clamp(vl/V,-1,1)):0,Q=.5*rho*V*V,{A,m,hg:HG,gm=8,rr=1,am=.5,tv=0}=jet;
   const flap=j.gearPos*.35,as=.45;
-  let CL=(a>=0?Math.min(a,as):Math.max(a,-as))*3.7+flap;if(Math.abs(a)>as)CL*=Math.max(.35,1-(Math.abs(a)-as)*1.4);
-  const wave=.03*clamp((mach-.9)/.2,0,1),CD=.019+.115*CL*CL+wave+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as):0);
+  if(jet.lipat)j.sweep+=clamp([autoSweep(mach),1,0][j.wing]-j.sweep,-dt*.2,dt*.2); // 5 detik dari terbuka sampai terlipat
+  let CL=(a>=0?Math.min(a,as):Math.max(a,-as))*3.7+flap;if(Math.abs(a)>as)CL*=Math.max(.35,1-(Math.abs(a)-as)*1.4);CL*=1-.35*j.sweep; // terlipat: daya angkat kurang, hambatan dekat kecepatan suara juga kurang
+  const CD=hambat(jet,mach,CL,j.sweep)+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as)+1.2*(Math.abs(a)-as)**2:0);
   const vd=V>.5?mul(j.v,1/V):j.f,ld=norm(cross(vd,L));
   j.thr=clamp(j.thr+c.thr*.45*dt,0,1);j.ab+=((c.ab&&j.thr>.5?1:0)-j.ab)*Math.min(1,dt*3);if(c.ab)j.thr=Math.min(1,j.thr+dt*.8);
-  const thrust=(j.thr*232e3+j.ab*90e3)*Math.pow(rho/1.225,.7);
+  const thrust=dorong(jet,mach,rho,j.thr,j.ab);
   let F=mul(j.f,thrust);F=add(F,vd,-Q*A*CD);F=add(F,ld,Q*A*CL);F=add(F,L,-Q*A*1.1*b);
   j.g=dot(F,j.u)/(m*9.81);F=add(F,U,-m*9.81);
   // putaran
-  const au=clamp(Q/4500,0,1),gmax=Math.max(.12,Math.min(1.05,8*9.81/Math.max(V,40)));
+  // manuver: batas hidung dilepas, tapi cuma kalau sayapnya tidak akan kena lebih dari sekitar 1,3 kali gm
+  const man=j.man=c.man&&am>.5&&!j.ground?clamp((1.3-Q*A*as*3.7/(m*9.81*gm))/.3,0,1):0,lim=.5+(am-.5)*man,nos=man*tv*j.thr;
+  const au=Math.max(clamp(Q/4500,0,1),nos),gmax=Math.max(1.2*man,Math.min(1.05,(gm-dot(j.u,U))*9.81/Math.max(V,40)));
   let q=c.pitch*(c.pitch>0?gmax:gmax*.45)*au;
-  if(q>0)q*=clamp((.5-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
-  if(!j.ground){q-=Math.max(0,a-.42)*2.5;if(V<65)q-=(65-V)*.012*Math.max(0,dot(j.f,U)+.3)}
+  if(q>0)q*=clamp((lim-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
+  if(!j.ground){q-=Math.min(1.2,Math.max(0,a-lim+.08)*2.5);if(V<65)q-=(1-nos)*(65-V)*.012*Math.max(0,dot(j.f,U)+.3)}
   // stik dilepas: komputer terbang menjaga arah lintasan (naik, datar, atau turun) yang terakhir
   const gam=V>5?Math.asin(clamp(dot(j.v,U)/V,-1,1)):0,up=dot(j.u,U);
   if(c.pitch||j.ground||Math.abs(j.q)>.12||j.hold==null)j.hold=gam;
   else if(up>.25&&a<.3)q+=clamp((j.hold-gam)*1.1,-.12,.12)*au;
-  const r=c.roll*3.4*au,y=c.yaw*.28*au+b*1.6*au;
+  // hidung jauh mendongak: jet berputar mengelilingi arah terbangnya, lebih pelan, bukan mengelilingi badannya
+  const hi=clamp((a-.5)/.2,0,1),rs=c.roll*3.4*rr*au*(1-.7*hi),r=rs*(1-hi+hi*Math.cos(a)),y=c.yaw*(.28+.5*nos)*au+b*1.6*au-rs*hi*Math.sin(a);
   j.q+=(q-j.q)*Math.min(1,dt*6);j.r+=(r-j.r)*Math.min(1,dt*7);j.y+=(y-j.y)*Math.min(1,dt*5);
   if(!j.ground){
     let f=rot(j.f,L,-j.q*dt),u=rot(j.u,L,-j.q*dt);u=rot(u,f,j.r*dt);f=rot(f,u,j.y*dt);
@@ -255,6 +397,7 @@ function groundAt(p,last){
 }
 
 // ---------- kamera
+const TUNDUK=12*rad; // di kokpit pandangan menunduk sedikit supaya layar panel kelihatan
 let camF,camU,orbit=[0,0],zoom=1,drag=null;
 $('globe').addEventListener('pointerdown',e=>drag=[e.clientX,e.clientY]);
 addEventListener('pointerup',()=>drag=null);
@@ -262,35 +405,142 @@ addEventListener('pointermove',e=>{if(!drag)return;orbit[0]-=(e.clientX-drag[0])
 $('globe').addEventListener('wheel',e=>zoom=clamp(zoom*(1+e.deltaY*.001),.5,4),{passive:true});
 function camera(dt,now){
   const j=J,s=mode=='menu'?1:Math.min(1,dt*5);
-  if(!drag&&mode=='fly')orbit=orbit.map(x=>x*Math.exp(-dt*1.2));
+  if(!drag&&!padLook&&mode=='fly')orbit=orbit.map(x=>x*Math.exp(-dt*1.2));
   camF=norm(add(mul(camF,1-s),j.f,s));camU=norm(add(mul(camU,1-s),j.u,s));camU=norm(add(camU,camF,-dot(camU,camF)));
   const U=enu(...(g=>[g.longitude/rad,g.latitude/rad])(geo(j.p))).u;
   let f=camF,u=camU,pos,yaw=orbit[0],pitch=orbit[1];
   if(mode=='menu'){yaw=now*.00012+2.4;pitch=.05;f=norm(add(j.f,U,-dot(j.f,U)));u=U}
-  if(view==1&&mode!='menu'){f=j.f;u=j.u;f=rot(f,u,yaw);f=rot(f,cross(u,f),pitch);u=norm(add(j.u,f,-dot(j.u,f)));pos=add(add(j.p,j.f,7.75),j.u,1.13)}
+  if(view==1&&mode!='menu'){f=j.f;u=j.u;f=rot(f,u,clamp(yaw,-2.6,2.6));f=rot(f,cross(u,f),clamp(pitch+TUNDUK,-1.3,1.3));u=norm(add(j.u,f,-dot(j.u,f)));pos=add(add(j.p,j.f,jet.eye[0]),j.u,jet.eye[1])}
   else{
     f=rot(f,u,yaw);const l=cross(u,f);f=rot(f,l,pitch);u=cross(f,l);
-    const far=(view==2?46:21)*zoom*(1+j.ab*.12);
+    const far=(view==2?46:21)*(jet.jauh??1)*zoom*(1+j.ab*.12);
     pos=add(add(j.p,f,-far),u,far*.2);
     const g=geo(pos),gh=groundAt(pos,j.gh);if(g.height<gh+1.2)pos=add(pos,U,gh+1.2-g.height);
     f=norm(add(add(j.p,u,far*.075),pos,-1));u=norm(add(u,f,-dot(u,f)));
   }
   if(mode=='fly'){const k=(j.ab*.0011+clamp(Math.abs(j.g)-4,0,5)*.0006+(j.ground?Math.min(j.V,80)*.000012:0));f=norm(add(add(f,u,(Math.random()-.5)*k),cross(u,f),(Math.random()-.5)*k))}
-  cam.frustum.fov=(62+clamp(j.V/400,0,1)*14+j.ab*4)*rad;
+  cam.frustum.fov=((view==1&&mode!='menu'?72:62)+clamp(j.V/400,0,1)*(view==1?6:14)+j.ab*4)*rad; // kokpit: cukup lebar untuk kaca HUD dan panel sekaligus
   cam.setView({destination:c3(pos),orientation:{direction:c3(f),up:c3(u)}});
-  const q=grain.uniforms;q.timur=c3(gE);q.utara=c3(gN);q.geser=new C.Cartesian2(dot(pos,gE)%32,dot(pos,gN)%32);
+  const q=grain.uniforms;q.timur=c3(gE);q.utara=c3(gN);q.geser=new C.Cartesian2(dot(pos,gE)%32,dot(pos,gN)%32);q.terang=foto.brightness;
 }
-const M=new C.Matrix4(),nodes={};
+const SIRIP=['ailL','ailR','flapL','flapR','elevL','elevR','rud','rudL','rudR'];
+let nodes={},navOn=false;
+// lampu pesawat (tombol L): kiri merah, kanan hijau, pucuk ekor putih berkedip
+const NAV=S.primitives.add(new C.PointPrimitiveCollection());
+for(const[c,z]of[['#ff2a1f',8],['#2aff6a',8],['#fff',9],['#fff',9]]){const k=C.Color.fromCssColorString(c);NAV.add({color:k,pixelSize:z,outlineColor:k.withAlpha(.25),outlineWidth:5})}
+function lampuJet(now){
+  NAV.show=navOn&&nodes.body.show;if(!NAV.show)return;
+  NAV.modelMatrix=model.modelMatrix;NAV._boundingVolumeDirty=true; // Cesium lupa memindahkan batasnya kalau cuma modelMatrix yang berubah, jadi lampunya hilang-hilang
+  [1,-1,1,-1].forEach((s,i)=>{const o=i<2?0:3,[x,y,z]=jet.nav.slice(o,o+3),p=new C.Cartesian3(s*(i<2?x+.08:x),y,z),w=i<2&&nodes[s>0?'wingL':'wingR'],q=NAV.get(i);
+    if(w){C.Matrix4.multiplyByPoint(C.Matrix4.inverse(w.originalMatrix,new C.Matrix4()),p,p);C.Matrix4.multiplyByPoint(w.matrix,p,p)} // F-14: lampunya ikut sayap yang dilipat
+    q.position=new C.Cartesian3(p.z,p.x,p.y);if(i>1)q.show=now%1200<130});
+}
 function pose(now){
   const j=J,l=cross(j.u,j.f),p=j.p;
   C.Matrix4.fromArray([...j.f,0,...l,0,...j.u,0,...p,1],0,model.modelMatrix);
-  const el=(k,ang,x)=>nodes[k].matrix=C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationX(ang),new C.Cartesian3(x,.07,-4.9));
-  el('stabL',clamp(j.q*.45+j.r*.07,-.4,.4),1.9);el('stabR',clamp(j.q*.45-j.r*.07,-.4,.4),-1.9);
+  // letak engsel dan nosel ikut dari file model. Mesin satu: tidak ada flameR
+  const el=(k,m)=>{const n=nodes[k];if(n)n.matrix=C.Matrix4.multiply(n.originalMatrix,m,new C.Matrix4())},put=(k,a)=>el(k,C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationX(a)));
+  // sudut positif = ujung belakang naik. Miring kanan: sirip kanan naik, kiri turun
+  put('stabL',clamp(j.q*.45-j.r*.07,-.4,.4));put('stabR',clamp(j.q*.45+j.r*.07,-.4,.4));
+  const ail=clamp(j.r*.13,-.4,.4),turun=nodes.flapL?0:.3*j.gearPos,ekor=clamp(-j.y*1.5,-.3,.3); // F-16: aileron merangkap flap
+  put('ailL',-ail-turun);put('ailR',ail-turun);for(const k of['rud','rudL','rudR'])put(k,ekor);
+  for(const s of'LR'){put('flap'+s,-.5*j.gearPos*(1-j.sweep));put('elev'+s,clamp(j.q*.45+(s=='L'?-1:1)*j.r*.07,-.4,.4))} // flap ikut roda, sama dengan tambahan daya angkat di step()
+  const yaw=a=>C.Matrix4.fromRotationTranslation(C.Matrix3.fromRotationY(a));if(jet.lipat){el('wingL',yaw(j.sweep*jet.lipat));el('wingR',yaw(-j.sweep*jet.lipat))}
   const fl=j.ab*(.85+.15*Math.sin(now*.05)+.1*Math.random());
-  for(const[k,x]of[['flameL',.62],['flameR',-.62]]){nodes[k].show=j.ab>.04;nodes[k].matrix=C.Matrix4.fromTranslationRotationScale(new C.TranslationRotationScale(new C.Cartesian3(x,.1,-5),C.Quaternion.IDENTITY,new C.Cartesian3(.7+.3*j.ab,.7+.3*j.ab,Math.max(.05,fl))))}
-  nodes.gearDown.show=j.gearPos>.5;nodes.gearUp.show=j.gearPos<=.5;
-  const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass','body'])nodes[k].show=!ck;
+  for(const k of['flameL','flameR'])if(nodes[k]){nodes[k].show=j.ab>.04;el(k,C.Matrix4.fromScale(new C.Cartesian3(.7+.3*j.ab,.7+.3*j.ab,Math.max(.05,fl))))}
+  nodes.gearDown.show=j.gearPos>.5;if(nodes.gearUp)nodes.gearUp.show=j.gearPos<=.5;
+  const ck=view==1&&mode!='menu';for(const k of['canopy','cockpit','glass'])if(nodes[k])nodes[k].show=!ck;
+  kokpit(ck,now);
+  lampuJet(now);
   S.shadowMap.enabled=QUAL[qual][5]>0&&j.agl<60&&!ck;
+}
+
+// ---------- kokpit: bentuknya dari src/kokpit.glb (jet/build_kokpit.py), isi layarnya digambar di kanvas 1536x1024
+const kv=document.createElement('canvas'),kg=kv.getContext('2d');kv.width=1536;kv.height=1024;
+const U=C.UniformType,KS=new C.CustomShader({uniforms:{u_layar:{type:U.SAMPLER_2D,value:new C.TextureUniform({typedArray:new Uint8Array(6<<20),width:1536,height:1024,repeat:false})},u_malam:{type:U.FLOAT,value:0}},
+  fragmentShaderText:`void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
+    vec2 t=fsInput.attributes.texCoord_0;
+    if(t.x>1.5){material.emissive=czm_srgbToLinear(texture(u_layar,vec2(t.x-2.,t.y)).rgb);material.diffuse=material.specular=vec3(0.);} // layar menyala sendiri
+    else{material.specular*=.35;material.emissive=material.diffuse*vec3(.1,.13,.11)*u_malam;} // malam: lampu panel redup
+  }`});
+// kanopi dan isi badan pesawat di sekitar pilot tidak digambar, diganti kokpit. u_mata: tinggi dan depan mata, u_lubang: JETS.kokpit
+const lubang=()=>new C.CustomShader({uniforms:{u_ck:{type:U.FLOAT,value:0},u_mata:{type:U.VEC2,value:new C.Cartesian2()},u_lubang:{type:U.VEC3,value:new C.Cartesian3()}},
+  fragmentShaderText:`void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
+    vec3 p=fsInput.attributes.positionMC-vec3(0.,u_mata);
+    if(u_ck>.5&&p.z>u_lubang.y&&p.z<u_lubang.z&&(p.y>-.35-.15*max(0.,p.z-.3)||p.y>-1.4&&abs(p.x)<u_lubang.x+.08))discard;
+  }`});
+let kok=null,kn={},stik=[0,0],kt=0;
+function kokpit(ck,now){
+  document.body.classList.toggle('kokpit',ck);cam.frustum.near=ck?.08:.5;
+  const s=model.customShader;s.setUniform('u_ck',ck?1:0);if(!kok)return;
+  kok.show=ck;if(!ck)return;
+  const j=J,l=cross(j.u,j.f),[z,y]=jet.eye;s.setUniform('u_mata',new C.Cartesian2(y,z));s.setUniform('u_lubang',new C.Cartesian3(...jet.kokpit));
+  C.Matrix4.fromArray([...j.f,0,...l,0,...j.u,0,...add(add(j.p,j.f,z),j.u,y),1],0,kok.modelMatrix);
+  const sisi=['jet','f16','f35'].includes(jet.file),rusia=jet.file=='mig29',c=mode=='fly'?input():AXIS0;
+  for(const k in kn)kn[k].show=k==jet.file||k=='gas'||k==(sisi?'stikSamping':'stikTengah')||k==(rusia?'umumRusia':'umum');
+  stik=[c.pitch,c.roll].map((v,i)=>stik[i]+(v-stik[i])*.2);
+  const q=sisi?.12:.25,el=(k,m)=>{kn[k].matrix=C.Matrix4.multiply(kn[k].originalMatrix,m,new C.Matrix4())};
+  // W (hidung naik) = stik ditarik ke arah pilot, D = ke kanan. Kiri pilot = +X
+  el(sisi?'stikSamping':'stikTengah',C.Matrix4.fromRotationTranslation(C.Matrix3.multiply(C.Matrix3.fromRotationX(-stik[0]*q),C.Matrix3.fromRotationZ(stik[1]*q),new C.Matrix3())));
+  el('gas',C.Matrix4.fromTranslation(new C.Cartesian3(0,0,-.07+.16*j.thr+.04*j.ab)));
+  KS.setUniform('u_malam',malam?1:0);
+  const t=KS._textureManager.getTexture('u_layar'); // bagian dalam Cesium: cuma ini cara mengganti isi tekstur tanpa membuat ulang tiap kali
+  if(t&&now-kt>40){kt=now;layar();t.copyFrom({source:kv})}
+}
+function layar(){ // letak petaknya sama dengan SEL di build_kokpit.py
+  const c=kg,j=J,P=geo(j.p),lon=P.longitude/rad,lat=P.latitude/rad,{e,n,u:U}=enu(lon,lat),L=cross(j.u,j.f),T=Math.PI*2;
+  const pit=Math.asin(clamp(dot(j.f,U),-1,1))/rad,rl=Math.atan2(dot(L,U),dot(j.u,U)),hd=(Math.atan2(dot(j.f,e),dot(j.f,n))/rad+360)%360;
+  const F=(s,w=700)=>c.font=`${w} ${s}px "Saira Semi Condensed","Arial Narrow",sans-serif`,txt=(t,x,y,al='center',col)=>{if(col)c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)},gr=(...p)=>{c.beginPath();for(let i=0;i<p.length;i+=2)c[i?'lineTo':'moveTo'](p[i],p[i+1]);c.stroke()};
+  const petak=(x,y,s,f)=>{c.save();c.beginPath();c.rect(x,y,s,s);c.clip();c.fillStyle='#04080a';c.fillRect(x,y,s,s);c.translate(x+s/2,y+s/2);f();c.restore()};
+  const HJ='#7dffb0',PT='#f4f7f5',OR='#ff9a3c',BR='#56c8ff';c.textBaseline='middle';
+  petak(0,0,512,()=>{ // sikap pesawat
+    const d=7;c.save();c.rotate(-rl);c.translate(0,pit*d);c.fillStyle='#2b7fc4';c.fillRect(-900,-1500,1800,1500);c.fillStyle='#6b4526';c.fillRect(-900,0,1800,1500);
+    c.strokeStyle=c.fillStyle=PT;c.lineWidth=4;gr(-900,0,900,0);F(26);
+    for(let a=-90;a<=90;a+=10)if(a&&Math.abs(a-pit)<30){gr(-60,-a*d,60,-a*d);txt(Math.abs(a),-86,-a*d);txt(Math.abs(a),86,-a*d)}
+    c.restore();c.strokeStyle=c.fillStyle=PT;c.lineWidth=4;
+    for(const a of[-60,-45,-30,-20,-10,0,10,20,30,45,60]){const s=Math.sin(a*rad),k=-Math.cos(a*rad),r=a%30?222:212;gr(s*r,k*r,s*236,k*236)}
+    c.save();c.rotate(-rl);c.beginPath();c.moveTo(0,-208);c.lineTo(-14,-182);c.lineTo(14,-182);c.fill();c.restore();
+    c.strokeStyle='#ffd23c';c.lineWidth=9;gr(-120,0,-46,0,-46,20);gr(120,0,46,0,46,20);c.fillStyle='#ffd23c';c.fillRect(-5,-5,10,10);
+    c.fillStyle='#000a';c.fillRect(-226,68,148,62);c.fillRect(78,68,148,62);F(42);txt(Math.round(j.V*3.6),-88,90,'right',HJ);txt(Math.round(j.h).toLocaleString('id-ID'),216,90,'right',HJ);F(19);txt('km/j',-88,118,'right');txt('m',216,118,'right');
+  });
+  petak(512,0,512,()=>{ // kompas dan arah ke Halim
+    const dx=(RA[0]-lon)*KX,dy=(RA[1]-lat)*KY,ds=Math.hypot(dx,dy),b=(Math.atan2(dx,dy)/rad+360)%360;
+    c.strokeStyle=c.fillStyle=PT;c.lineWidth=3;
+    for(let a=0;a<360;a+=10){c.save();c.rotate((a-hd)*rad);gr(0,-196,0,a%30?-184:-174);if(a%30==0){F(a%90?30:42);txt({0:'U',90:'T',180:'S',270:'B'}[a]??a/10,0,-146,'center',a%90?PT:HJ);c.fillStyle=PT}c.restore()}
+    c.lineWidth=2;c.beginPath();c.arc(0,0,196,0,T);c.stroke();
+    if(ds<2e6){c.save();c.rotate((b-hd)*rad);c.strokeStyle=c.fillStyle=OR;c.lineWidth=7;gr(0,110,0,-96);c.beginPath();c.moveTo(0,-122);c.lineTo(-16,-88);c.lineTo(16,-88);c.fill();c.restore()}
+    c.fillStyle=c.strokeStyle='#ffd23c';c.lineWidth=7;gr(0,-30,0,34);gr(-34,-2,34,-2);gr(-14,30,14,30);
+    c.fillStyle='#04080a';c.fillRect(-48,-246,96,44);F(40);txt(String(Math.round(hd)%360).padStart(3,'0'),0,-222,'center',HJ);
+    F(25);if(ds<2e6){txt('HALIM',-196,222,'left',OR);txt((ds/1e3).toFixed(ds<1e5?1:0)+' km',196,222,'right',OR)}
+  });
+  petak(0,512,512,()=>{ // mesin dan keadaan pesawat
+    F(30);txt('GAS',-118,-204,'center',PT);txt('AB',-20,-204);
+    for(const[x,v,w]of[[-118,j.thr,HJ],[-20,j.ab,OR]]){c.strokeStyle='#5d6b70';c.lineWidth=3;c.strokeRect(x-26,-176,52,240);c.fillStyle=w;c.fillRect(x-22,60-232*v,44,232*v);F(32);txt(Math.round(v*100),x,92,'center',w)}
+    const b=[['MACH',j.mach.toFixed(2)],['G',j.g.toFixed(1)],['AOA',(j.V>15?j.a/rad:0).toFixed(0)+'°'],['TANAH',Math.max(0,Math.round(j.agl-jet.hg))]];
+    b.forEach(([a,v],i)=>{const y=-176+i*68;F(21);txt(a,44,y-14,'left',BR);F(36);txt(v,206,y+10,'right',PT)});
+    const r=j.gearPos;for(const[x,y]of[[0,130],[-36,176],[36,176]]){c.beginPath();c.arc(x-130,y,15,0,T);c.fillStyle=r>.9?'#35ff6a':r<.1?'#1c2a20':'#ff4a3a';c.fill();c.strokeStyle='#5d6b70';c.lineWidth=3;c.stroke()}
+    F(25);txt(r>.9?'RODA TURUN':r<.1?'RODA NAIK':'RODA BERGERAK',-60,138,'left',r>.9?'#35ff6a':PT);
+    txt(jet.lipat?`SAYAP ${Math.round(20+j.sweep*jet.lipat/rad)}° ${['OTOMATIS','DILIPAT','DIBUKA'][j.wing]}`:j.V<58&&!j.ground||j.a>.4?'STALL':'NORMAL',-60,180,'left',!jet.lipat&&(j.V<58&&!j.ground||j.a>.4)?'#ff4a3a':PT);
+  });
+  petak(1024,0,512,()=>{ // peta: pesawat di tengah, tiap tempat di menu dan Halim. Lingkaran luar 100 km
+    c.strokeStyle='#3f8cff';c.lineWidth=3;for(const r of[75,150,225]){c.beginPath();c.arc(0,0,r,0,T);c.stroke()}
+    c.save();c.rotate(-hd*rad);F(28);txt('U',0,-205,'center',HJ);c.restore();
+    PLACES.forEach((p,i)=>{if(i==1)return;const[a,b,m]=i?[p[2],p[3],p[0]]:[RA[0],RA[1],'Halim'],x=(a-lon)*KY*Math.cos(lat*rad)/1e5*225,y=(lat-b)*KY/1e5*225;if(Math.hypot(x,y)>235)return;
+      const t=-hd*rad,X=x*Math.cos(t)-y*Math.sin(t),Y=x*Math.sin(t)+y*Math.cos(t);c.fillStyle=OR;c.fillRect(X-6,Y-6,12,12);if(Math.hypot(X,Y)<24)return;F(22);txt(m,X,Y+22,'center',OR)});
+    c.strokeStyle=HJ;c.lineWidth=5;gr(0,-16,-12,14,0,7,12,14,0,-16);F(22);txt('100 km',-236,232,'left',BR);txt(Math.round(j.V*3.6)+' km/j',236,232,'right',HJ);
+  });
+  const baris=(x,b)=>petak(x,512,256,()=>{F(30);b.forEach(([t,w],i)=>txt(t,-112,-96+i*48,'left',w))}),awas='#ff4a3a';
+  baris(1024,[[j.a>.4||j.V<58&&!j.ground?'STALL':'TERBANG OK',j.a>.4||j.V<58&&!j.ground?awas:HJ],[j.gearPos>.9?'RODA TURUN':j.gearPos<.1?'RODA NAIK':'RODA GERAK',HJ],[j.ab>.1?'AB NYALA':'AB MATI',j.ab>.1?OR:HJ],[j.agl<150&&!j.ground?'RENDAH':'TINGGI OK',j.agl<150&&!j.ground?awas:HJ],[malam?'MALAM':'SIANG','#ffd23c']]);
+  baris(1280,[['POSISI',PT],[Math.abs(lat).toFixed(3)+(lat<0?' LS':' LU'),BR],[Math.abs(lon).toFixed(3)+(lon<0?' BB':' BT'),BR],['ARAH '+Math.round(hd)%360,HJ],['MACH '+j.mach.toFixed(2),HJ]]);
+  const sr=jet.file=='sr71',vs=-j.sink;
+  // jam bulat: nama, nilai, batas, jarak angka, tulisan angka, tulisan besar
+  const jam=(x,y,nama,v,a,b,s,f,besar)=>petak(x,y,256,()=>{const w=q=>(-225+270*clamp((q-a)/(b-a),0,1))*rad;c.strokeStyle=PT;c.lineWidth=4;F(25);
+    for(let q=a;q<=b+s/99;q+=s/2){const t=w(q),k=Math.cos(t),m=Math.sin(t),B=Math.abs((q-a)/s%1)<.01;gr(k*120,m*120,k*(B?102:110),m*(B?102:110));if(B)txt(f(q),k*81,m*81,'center',PT)}
+    F(18);txt(nama,0,-38,'center',BR);F(30);txt(besar,0,78,'center',HJ);const t=w(v);c.strokeStyle='#fff';c.lineWidth=7;gr(-Math.cos(t)*20,-Math.sin(t)*20,Math.cos(t)*100,Math.sin(t)*100);c.beginPath();c.arc(0,0,12,0,T);c.fillStyle='#888';c.fill()});
+  jam(512,512,'x100 km/j',j.V*3.6,0,sr?4e3:2400,sr?1e3:400,q=>q/100,Math.round(j.V*3.6));
+  jam(768,512,'x1000 m',j.h,0,sr?3e4:2e4,5e3,q=>q/1e3,Math.round(j.h).toLocaleString('id-ID'));
+  jam(512,768,'naik m/s',vs,-200,200,100,q=>q,Math.round(vs));
+  jam(768,768,'G',j.g,-3,9,3,q=>q,j.g.toFixed(1));
 }
 
 // ---------- HUD
@@ -301,45 +551,56 @@ function hud(){
   const j=J,P=geo(j.p),lon=P.longitude/rad,lat=P.latitude/rad,{e,n,u:U}=enu(lon,lat),L=cross(j.u,j.f);
   const pit=Math.asin(clamp(dot(j.f,U),-1,1)),rl=Math.atan2(dot(L,U),dot(j.u,U)),hd=(Math.atan2(dot(j.f,e),dot(j.f,n))/rad+360)%360;
   g.strokeStyle=g.fillStyle='#a8ffc4';g.lineWidth=1.6;
-  const F=(s,wt=600)=>g.font=`${wt} ${s}px "Saira Semi Condensed","Arial Narrow",sans-serif`,txt=(t,x,y,al='center')=>{g.textAlign=al;g.save();g.strokeStyle='#04140ccc';g.lineWidth=3.5;g.lineJoin='round';g.strokeText(t,x,y);g.restore();g.fillText(t,x,y)};
-  const X=w/2,Y=h*.42,R=Math.min(w*.2,h*.27,230),ppd=R/14;
+  const F=(s,wt=600)=>g.font=`${wt} ${s*q}px "Saira Semi Condensed","Arial Narrow",sans-serif`,txt=(t,x,y,al='center')=>{g.textAlign=al;g.save();g.strokeStyle='#04140ccc';g.lineWidth=3.5;g.lineJoin='round';g.strokeText(t,x,y);g.restore();g.fillText(t,x,y)};
+  let X=w/2,Y=h*.42,R=Math.min(w*.2,h*.27,230),ppd=R/14,hy=34,cw=Math.min(w*.3,340),q=1;
+  const ck=view==1;
+  if(ck){ // di kokpit angkanya menempel di kaca HUD: ikut hidung pesawat, dan garis 5 derajat benar-benar 5 derajat di luar
+    const o=a=>[a.x,a.y,a.z],f=o(cam.directionWC),u=o(cam.upWC),r=cross(f,u),z=dot(j.f,f),fo=Math.max(w,h)/2/Math.tan(cam.frustum.fov/2);
+    if(z<.3)return pesan(j);X+=fo*dot(j.f,r)/z;Y=h/2-fo*dot(j.f,u)/z;ppd=fo*rad;R=ppd*5.6;q=Math.max(.5,fo/1200);cw=R*2.2;hy=Y-R-34*q}
   g.save();g.beginPath();g.arc(X,Y,R,0,7);g.clip();g.translate(X,Y);g.rotate(-rl);F(13);
   for(let a=-90;a<=90;a+=5){const y=(pit/rad-a)*ppd;if(Math.abs(y)>R)continue;const s=a?R*.32:R*.85;
-    g.setLineDash(a<0?[7,5]:[]);g.beginPath();g.moveTo(-s,y);g.lineTo(-R*.13,y);g.moveTo(R*.13,y);g.lineTo(s,y);g.stroke();if(a)txt(a,s+16,y+4)}
+    g.setLineDash(a<0?[7,5]:[]);g.beginPath();g.moveTo(-s,y);g.lineTo(-R*.13,y);g.moveTo(R*.13,y);g.lineTo(s,y);g.stroke();if(a&&Math.abs(y)<R-13)txt(a,s+16,y+4)}
   g.setLineDash([]);g.restore();
   g.beginPath();g.moveTo(X-16,Y);g.lineTo(X-6,Y);g.lineTo(X,Y+6);g.lineTo(X+6,Y);g.lineTo(X+16,Y);g.stroke();
   if(j.V>15){const y=clamp(j.a/rad*ppd,-R,R);g.beginPath();g.arc(X,Y+y,6,0,7);g.moveTo(X-15,Y+y);g.lineTo(X-6,Y+y);g.moveTo(X+6,Y+y);g.lineTo(X+15,Y+y);g.stroke()}
-  const cw=Math.min(w*.3,340),hy=34;g.save();g.beginPath();g.rect(X-cw/2,0,cw,60);g.clip();F(14);
+  g.save();g.beginPath();g.rect(X-cw/2,hy-34,cw,60);g.clip();F(14);
   for(let a=Math.floor(hd/10-4)*10;a<hd+40;a+=5){const x=X+(a-hd)*cw/50;g.beginPath();g.moveTo(x,hy+8);g.lineTo(x,hy+(a%10?13:18));g.stroke();if(a%10==0){const t=(a+360)%360;txt({0:'U',90:'T',180:'S',270:'B'}[t]??t,x,hy)}}
   g.restore();g.beginPath();g.moveTo(X,hy+20);g.lineTo(X-6,hy+30);g.lineTo(X+6,hy+30);g.closePath();g.fill();
-  const lx=X-R-34,rx=X+R+34;
-  F(38,800);txt(Math.round(j.V*3.6),lx,Y+6,'right');txt(Math.round(j.h).toLocaleString('id-ID'),rx,Y+6,'left');
-  F(15);txt('km/j',lx,Y+26,'right');txt('m di atas laut',rx,Y+26,'left');
-  txt('Mach '+j.mach.toFixed(2),lx,Y+50,'right');txt(j.g.toFixed(1)+' G',lx,Y+70,'right');
-  txt(Math.max(0,Math.round(j.agl-HG))+' m dari tanah',rx,Y+50,'left');txt((j.sink<0?'naik ':'turun ')+Math.abs(j.sink).toFixed(0)+' m/s',rx,Y+70,'left');
-  const bw=150,by=h-46;g.strokeRect(24,by,bw,12);g.fillRect(24,by,bw*j.thr,12);if(j.ab>.1){g.fillStyle='#ff7a2f';g.fillRect(24,by,bw*j.ab,12);g.fillStyle='#a8ffc4'}
-  txt(j.ab>.1?'Afterburner':'Gas '+Math.round(j.thr*100)+'%',24,by-8,'left');txt(j.gearPos>.9?'Roda turun':j.gearPos<.1?'Roda naik':'Roda bergerak',24+bw+18,by+11,'left');
-  F(14);txt(`${Math.round(fps)} fps, mutu ${QUAL[qual][0].toLowerCase()} (V)`,24,28,'left');F(15);
+  const lx=X-R-(ck?6:34),rx=X+R+(ck?6:34);
+  F(38,800);txt(Math.round(j.V*3.6),lx,Y+6*q,'right');txt(Math.round(j.h).toLocaleString('id-ID'),rx,Y+6*q,'left');
+  F(15);txt('km/j',lx,Y+26*q,'right');txt(ck?'m':'m di atas laut',rx,Y+26*q,'left');
+  txt('Mach '+j.mach.toFixed(2),lx,Y+50*q,'right');txt(j.g.toFixed(1)+' G',lx,Y+70*q,'right');
+  txt(Math.max(0,Math.round(j.agl-jet.hg))+(ck?' m tanah':' m dari tanah'),rx,Y+50*q,'left');txt((j.sink<0?'naik ':'turun ')+Math.abs(j.sink).toFixed(0)+' m/s',rx,Y+70*q,'left');
+  q=1;if(!ck){const bw=150,by=h-46;g.strokeRect(24,by,bw,12);g.fillRect(24,by,bw*j.thr,12);if(j.ab>.1){g.fillStyle='#ff7a2f';g.fillRect(24,by,bw*j.ab,12);g.fillStyle='#a8ffc4'}
+  txt(j.ab>.1?'Afterburner':'Gas '+Math.round(j.thr*100)+'%',24,by-8,'left');txt(j.gearPos>.9?'Roda turun':j.gearPos<.1?'Roda naik':'Roda bergerak',24+bw+18,by+11,'left');if(jet.lipat)txt(`Sayap ${['otomatis','dilipat','dibuka'][j.wing]}, ${Math.round(20+j.sweep*jet.lipat/rad)}°`,24+bw+18,by-8,'left')}
+  F(14);txt(`${Math.round(fps)} fps, mutu ${QUAL[qual][0].toLowerCase()} (V)`,24,28,'left');txt(`Bantuan: ${padOn?'D-pad atas':'H'}`,24,48,'left');F(15);
   const dx=(RA[0]-lon)*KX,dy=(RA[1]-lat)*KY,ds=Math.hypot(dx,dy);
-  if(ds<8e4&&!j.ground)txt(`Halim ${(ds/1000).toFixed(1)} km, arah ${Math.round((Math.atan2(dx,dy)/rad+360)%360)}°`,X,h-44);
-  let m='';
-  if(!j.ground){if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';else if(j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';
-    else if(j.touch==null&&place==0&&j.gear&&j.agl>15)m='Tekan G untuk melipat roda'}
-  else if(j.touch!=null)m=j.V<1?`Mendarat mulus. Sentuhan ${j.touch.toFixed(1)} m/s.`:'Rem: tahan Z dan B';
-  else if(j.V<1&&j.thr<.05)m='Tahan Spasi untuk lepas landas';else if(j.V>70)m='Tarik S pelan';
+  if(ds<8e4&&!j.ground&&!ck)txt(`Halim ${(ds/1000).toFixed(1)} km, arah ${Math.round((Math.atan2(dx,dy)/rad+360)%360)}°`,X,h-44);
+  pesan(j);
+}
+function pesan(j){
+  let m='';const manuver=input().man;
+  if(!j.ground){if((manuver||j.a<=.4&&j.V>=58)&&j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';else if(manuver&&!jet.am)m='Jet ini tidak bisa manuver ekstrem';else if(manuver&&!j.man)m='Terlalu kencang untuk manuver, pelankan dulu';else if(j.man)m=`Manuver: hidung ${Math.round(j.a/rad)}° dari arah terbang`;else if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';
+    else if(j.touch==null&&place==0&&j.gear&&j.agl>15)m=`Tekan ${padOn?'X':'G'} untuk melipat roda`}
+  else if(j.touch!=null)m=j.V<1?`Mendarat mulus. Sentuhan ${j.touch.toFixed(1)} m/s.`:`Rem: tahan ${padOn?'LT':'Z'} dan B`;
+  else if(j.V<1&&j.thr<.05)m=`Tahan ${padOn?'A':'Spasi'} untuk lepas landas`;else if(j.V>70)m=padOn?'Stik kiri ke atas pelan':'Tahan W pelan';
   if($('msg').textContent!=m)$('msg').textContent=m;
 }
 
 // ---------- suara mesin
 let au=null;
 function sound(){
-  if(au)return;try{const c=new AudioContext(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.96+(Math.random()*2-1)*.04;d[i]=l*6}
+  if(au){au.c.resume();return}try{const c=new AudioContext(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.96+(Math.random()*2-1)*.04;d[i]=l*6}
   const s=c.createBufferSource();s.buffer=b;s.loop=true;const f=c.createBiquadFilter();f.type='lowpass';const v=c.createGain();v.gain.value=0;s.connect(f).connect(v);
   const o=c.createOscillator();o.type='sawtooth';const ov=c.createGain();ov.gain.value=.012;o.connect(ov).connect(v);v.connect(c.destination);s.start();o.start();au={c,f,v,o}}catch{}
 }
 function noise(){if(!au)return;const j=J,t=au.c.currentTime;au.v.gain.setTargetAtTime(mode=='fly'&&!muted?.12+j.thr*.2+j.ab*.35:0,t,.12);au.f.frequency.setTargetAtTime(250+j.thr*900+j.ab*700+j.V*1.5,t,.1);au.o.frequency.setTargetAtTime(180+j.thr*520,t,.2)}
 
 // ---------- jalan
+for(const k in JETS){const[p,l,t,c]=JETS[k].asli,a=x=>x==null?'-':String(x).replace('.',','),r=document.querySelector('.asli').insertRow();r.innerHTML=`<th>${k}</th>`+[a(p),a(l),t==0?'di bawah 1':a(t),a(c),a(JETS[k].gm)].map(x=>`<td>${x}</td>`).join('')}
+{const d=$('info').cloneNode(true);d.removeAttribute('id');d.className='info';$('help').append(d)} // isi bantuan sama dengan di menu
+// mode 'help': fisika diam karena bukan 'fly'
+function help(on){mode=on?'help':'fly';$('help').hidden=!on;$('msg').textContent='';K.clear()}
 // mode 'load': semua diam sampai tanah di layar tajam, lalu frame() mengubahnya jadi 'fly'
 function fly(i){spawn(i);mode='load';since=performance.now();calm=0;$('where').textContent=`Memuat peta: ${PLACES[i][0]}`;view=0;K.clear();$('menu').hidden=true;$('crash').hidden=true;document.activeElement?.blur();sound()}
 function menu(){mode='menu';$('menu').hidden=false;$('crash').hidden=true;$('msg').textContent=''}
@@ -347,18 +608,46 @@ function crash(w){mode='crash';$('why').textContent=w;$('crash').hidden=false;$(
 $('places').innerHTML=PLACES.map((p,i)=>`<button data-i="${i}" disabled><b>${p[0]}</b><span>${p[1]}</span></button>`).join('');
 $('places').onclick=e=>{const b=e.target.closest('button');if(b)fly(+b.dataset.i)};$('again').onclick=()=>fly(place);
 // tombol ditunjuk: tempatnya langsung dimuat di latar menu, jadi waktu diklik sudah siap
+$('jets').innerHTML=Object.keys(JETS).map(k=>`<button data-k="${k}" aria-pressed="${k=='F-22'}" disabled>${k}</button>`).join('');
+$('jets').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.k)};
 let peek;for(const ev of['mouseover','focusin'])$('places').addEventListener(ev,e=>{const b=e.target.closest('button');clearTimeout(peek);if(b)peek=setTimeout(()=>{if(mode=='menu'&&place!=b.dataset.i)spawn(+b.dataset.i)},150)});
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.code;
   if(mode=='fly'&&/^(Space|Arrow)/.test(k))e.preventDefault();
-  if(e.repeat)return;K.add(k);
-  if(k=='KeyM')muted=!muted;if(k=='KeyV')setQual((qual+1)%QUAL.length);
+  if(e.repeat)return;K.add(k);padOn=false;act(k);
+});
+function act(k){
+  if(k=='KeyM')muted=!muted;if(k=='KeyV')setQual((qual+1)%QUAL.length);if(k=='KeyN')gantiMalam();if(k=='KeyL')navOn=!navOn;
+  if(mode=='help'){if(k=='KeyH'||k=='Escape')help(false);return}
+  if(k=='KeyH'&&mode=='fly')return help(true);
   if(k=='Escape'&&mode!='menu')menu();
   if(mode=='menu')return;
-  if(k=='KeyR')fly(place);if(k=='KeyC')view=(view+1)%3;if(k=='KeyG'&&!J.ground)J.gear=1-J.gear;
-});
+  if(k=='KeyR')fly(place);if(k=='KeyC')view=(view+1)%3;if(k=='KeyG'&&!J.ground)J.gear=1-J.gear;if(k=='KeyF'&&jet.lipat)J.wing=(J.wing+1)%3;
+}
 addEventListener('keyup',e=>K.delete(e.code));addEventListener('blur',()=>K.clear());
-const input=()=>({pitch:key('KeyS','ArrowDown')-key('KeyW','ArrowUp'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB')});
+// controller Xbox (tata letak 'standard'). Stik dikuadratkan supaya gerakan kecil halus
+const AXIS0={pitch:0,roll:0,yaw:0,thr:0,ab:0,brake:0,man:0};
+let padIn=AXIS0,padOld=[],padArah=[],padOn=false,padLook=false;
+function pad(dt){
+  const p=[...navigator.getGamepads()].find(p=>p?.mapping=='standard');
+  if(!p){padIn=AXIS0;padOld=[];padOn=padLook=false;return}
+  const ax=p.axes.map(x=>{const v=clamp((Math.abs(x)-.15)/.8,0,1);return Math.sign(x)*v*v}),b=p.buttons.map(x=>x.value),now=b.map(x=>x>.5),[naik,turun,kiri]=[12,13,14].map(i=>now[i]&&!padArah[i]);padArah=[...now];
+  if(ax[1]<-.1)now[12]=true;if(ax[1]>.1)now[13]=true;if(ax[0]<-.1)now[14]=true;if(ax[0]>.1)now[15]=true; // stik kiri juga memindah pilihan di menu
+  const hit=i=>now[i]&&!padOld[i];
+  if(now.some(x=>x)||ax.some(x=>x))padOn=true;
+  padIn={pitch:-ax[1],roll:ax[0],yaw:b[4]-b[5],thr:b[7]-b[6],ab:b[0]>.5?1:0,brake:b[1],man:b[10]>.5?1:0};
+  padLook=!!(ax[2]||ax[3]);if(padLook&&mode=='fly'){orbit[0]-=ax[2]*2.5*dt;orbit[1]=clamp(orbit[1]+ax[3]*1.8*dt,-1.2,1.2)}
+  if(mode=='menu'||mode=='help')$(mode).scrollTop+=ax[3]*900*dt; // stik kanan menggulung
+  if(mode=='menu'){
+    if(hit(3))act('KeyN');const t=hit(5)-hit(4);if(t&&!$('jets').children[0].disabled){const k=Object.keys(JETS),n=k.length;pick(k[(k.findIndex(x=>JETS[x]==jet)+t+n)%n])}
+    const l=[...$('places').children],i=l.indexOf(document.activeElement),to=hit(12)?i-2:hit(13)?(i?i+2:1):hit(14)?i-1:hit(15)?i+1:i; // petak dua kolom, yang pertama selebar dua
+    if(i<0){if([0,12,13,14,15].some(hit))l[0].focus()}else if(hit(0))l[i].click();else if(to!=i)l[clamp(to,0,l.length-1)].focus();
+  }else if(mode=='crash'&&hit(0))fly(place);
+  else{if(naik)act('KeyH');if(turun)act('KeyN');if(kiri)act('KeyL');if(hit(2))act('KeyG');if(hit(3))act('KeyC');if(hit(11))act('KeyF')}
+  if(hit(8))act('KeyR');if(hit(9))act('Escape');
+  padOld=now;
+}
+const input=()=>{const c={pitch:key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB'),man:key('KeyT')};for(const k in c)c[k]=clamp(c[k]+padIn[k],-1,1);return c};
 function sim(t){const c=input();const n=Math.ceil(t/.01);J.gh=groundAt(J.p,J.gh);for(let i=0;i<n;i++){const w=step(J,c,t/n,J.gh);if(w){crash(w);return}}}
 // mutu: nama, skala resolusi, kasar peta, msaa, fxaa, ukuran bayangan (0 = mati)
 const QUAL=[['Tinggi',1,2,4,false,2048],['Sedang',1,2.7,1,true,1024],['Ringan',.8,4,1,true,0],['Kentang',.6,6,1,false,0]];
@@ -368,6 +657,7 @@ function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;G.maxi
 let last=performance.now(),slow=0;setQual(APP?0:1); // versi aplikasi jalan di GPU kencang
 function frame(){
   const now=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+  document.body.classList.toggle('pad',padOn);pad(dt);
   // tilesLoaded sempat true sesaat sesudah pindah tempat, jadi tunggu 20 frame berturut-turut. Paling lama 10 detik, supaya tidak macet kalau internet lambat
   if(mode=='load'){if(G.tilesLoaded)calm++;else{calm=0;$('wait').hidden=false}if(calm>20||now-since>1e4)mode='fly'}
   if(mode!='load')$('wait').hidden=true;
@@ -375,23 +665,36 @@ function frame(){
     // laptop ngos-ngosan: turunkan mutu satu tingkat tiap 2 detik lambat, lewati masa muat peta di awal
     if(raw<.5){fps+=(1/Math.max(raw,.001)-fps)*.05;slow=J.t>3&&fps<40?slow+raw:0;if(slow>2&&qual<QUAL.length-1)setQual(qual+1)}
   }
+  if(pilihan==null&&gelap(bujur())!=malam)setMalam(!malam); // terbang sampai lewat batas siang dan malam
   pose(now);camera(dt,now);hud();noise();
 }
-spawn(0);
-window.game={get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
-(async()=>{
-  try{
-    const b=Uint8Array.from(atob($('jet').textContent.trim()),c=>c.charCodeAt(0));
-    model=await C.Model.fromGltfAsync({gltf:b,shadows:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z});
-    model.imageBasedLighting.imageBasedLightingFactor=new C.Cartesian2(1.7,1.7);
-    S.primitives.add(model);
-    model.readyEvent.addEventListener(()=>{
-      for(const k of['body','stabL','stabR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR'])nodes[k]=model.getNode(k);
-      S.preUpdate.addEventListener(frame);$('load').textContent='Skala asli. Pilih tempat mulai.';document.querySelectorAll('#places button').forEach(b=>b.disabled=false);window.game.ready=true;
-      for(const p of PLACES.slice(2))preload(p[2],p[3]); // sambil menunggu dipilih
-    });
-  }catch(e){$('load').textContent='Pesawat gagal dimuat: '+e.message;console.error(e)}
-})();
+$('waktu').onclick=gantiMalam;spawn(0);
+window.game={lamps,NAV,get kokpit(){return{m:kok,n:kn,kv}},get malam(){return malam},MOON,pad,pick,pose,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
+// tiap model dimuat waktu pertama dipilih, lalu disimpan
+function getModel(k){return cache[k]??=(async()=>{
+  const file=JETS[k]?.file??k,t=$(file).textContent.trim(),b=t?Uint8Array.from(atob(t),c=>c.charCodeAt(0)):new Uint8Array(await(await fetch(`medan://pc/${file}.glb`)).arrayBuffer());
+  // basePath harus beda tiap pesawat: itu kunci simpanan Cesium, kalau sama semua model jadi F-22
+  const m=await C.Model.fromGltfAsync({gltf:b,basePath:k+'/',incrementallyLoadTextures:false,shadows:C.ShadowMode.ENABLED,upAxis:C.Axis.Y,forwardAxis:C.Axis.Z,customShader:k=='kokpit'?KS:lubang()});
+  shine(m);S.primitives.add(m);
+  await new Promise((ok,no)=>{m.readyEvent.addEventListener(ok);m.errorEvent.addEventListener(no)});
+  m.show=false;
+  if(k=='kokpit')return{m,n:Object.fromEntries(['umum','umumRusia','stikTengah','stikSamping','gas',...Object.values(JETS).map(x=>x.file)].map(q=>[q,m.getNode(q)]))};
+  return{m,n:Object.fromEntries(['body','stabL','stabR','wingL','wingR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR',...SIRIP].map(q=>[q,m.getNode(q)]))};
+})()}
+const lock=x=>document.querySelectorAll('#places button,#jets button').forEach(b=>b.disabled=x);
+async function pick(k){ // dari menu saja: pesawat dipasang ulang di tempat mulai karena tinggi rodanya beda
+  const f=document.activeElement;lock(true);$('load').textContent=`Menyiapkan ${k}...`;
+  try{const{m,n}=await getModel(k);if(model)model.show=false;model=m;nodes=n;m.show=true;jet=JETS[k];spawn(place);
+    const[o,u,l,lu]=jet.oleh??['bohmerang',SF+'free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f',BY,BYU];$('oleh').textContent=o;$('oleh').href=u;$('lisensi').textContent=l;$('lisensi').href=lu;
+    for(const b of $('jets').children)b.ariaPressed=b.dataset.k==k;$('load').textContent=`Skala asli. Kamu pakai ${k}. Pilih tempat mulai.`;
+  }catch(e){delete cache[k];$('load').textContent=`${k} gagal dimuat: ${e.message}`;console.error(e);if(!model)return}
+  lock(false);f?.focus();
+}
+getModel('kokpit').then(({m,n})=>{kn=n;kok=m},e=>console.error('kokpit gagal dimuat',e));
+pick('F-22').then(()=>{if(!model)return;
+  S.preUpdate.addEventListener(frame);window.game.ready=true;
+  for(const p of PLACES.slice(2))preload(p[2],p[3]); // sambil menunggu dipilih
+});
 }
 </script>
 </body>

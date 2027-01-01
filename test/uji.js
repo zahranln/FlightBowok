@@ -40,6 +40,10 @@ tes(O,[5],1);ok('RB ke kanan',nx('f',ar.e)>.02,'');tes(O,[7],.5);ok('RT tambah g
 G.J.gear=0;tekan(2);ok('X roda',G.J.gear==1,'');const v0=G.view;tekan(3);ok('Y kamera',G.view==(v0+1)%3,'');G.view=0;
 tekan(9);ok('Menu ke menu',G.mode=='menu','');document.activeElement.blur();tekan(0);ok('A pertama memilih, belum mulai',G.mode=='menu'&&document.activeElement.dataset.i==0,'');
 tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i==3,document.activeElement.dataset.i);tekan(12);tekan(0);ok('A memulai tempat terpilih',G.mode=='load',G.mode);
+// bantuan: jet berhenti, isinya ada, dan stik ke atas tidak membukanya
+while(G.mode=='load')await new Promise(r=>setTimeout(r,100));atur([0,-1,0,0]);G.pad(.01);atur(O);G.pad(.01);ok('stik atas tidak membuka bantuan',G.mode=='fly',G.mode);
+tekan(12);const th=G.J.t;await new Promise(r=>setTimeout(r,300));ok('D-pad atas: bantuan terbuka, jet berhenti',G.mode=='help'&&G.J.t==th&&document.getElementById('help').innerText.includes('Afterburner'),G.mode);tekan(12);ok('D-pad atas lagi: lanjut terbang',G.mode=='fly',G.mode);
+for(const[k,m]of[['KeyH','help'],['Escape','fly'],['KeyH','help'],['KeyH','fly']]){dispatchEvent(new KeyboardEvent('keydown',{code:k}));ok(k+' -> '+m,G.mode==m&&document.getElementById('help').hidden==(m=='fly'),G.mode)}
 navigator.getGamepads=()=>[null];G.pad(.01);G.spawn(2);G.sim(.3);ok('controller dicabut: kemudi netral',Math.abs(nx('u',ar.e))<.001,'');navigator.getGamepads=asli;
 // pesawat lain: lepas landas, puncak, dan mendarat dengan angka masing-masing
 const besar=new Set();for(const k in G.JETS){await G.pick(k);const b0=besar.size;besar.add(G.model.boundingSphere.radius.toFixed(2));ok(k+' terpasang, bentuknya beda, ekor bisa gerak',besar.size>b0&&G.model.show&&!!G.model.getNode('stabL')&&!!G.model.getNode('stabR')&&G.jet==G.JETS[k]&&document.querySelector('#jets [aria-pressed=true]').dataset.k==k,'');

@@ -24,7 +24,7 @@ button:disabled{opacity:.45;cursor:wait}
 #places{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}#jets button{padding:8px 2px;text-align:center}#jets [aria-pressed=true]{background:var(--hud);color:#04140c}
 #places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
 #places button:first-child{grid-column:1/-1;background:var(--hot);color:#1a0b02}#places button:first-child span{color:#3b1a05}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:2px 12px 2px 0;font-weight:400}td{font-weight:600;color:var(--hud)}tr:first-child td{color:#b9c6cc}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:2px 12px 2px 0;font-weight:400}td{font-weight:600;color:var(--hud)}tr:first-child td{color:#b9c6cc}.asli{margin-bottom:10px}.asli th{white-space:nowrap}.asli th,.asli td{padding-right:8px}
 #help{position:absolute;inset:0;padding:28px max(26px,50vw - 540px);background:var(--panel);overflow:auto}#help .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:0 48px}
 #msg{position:absolute;left:50%;top:78%;transform:translateX(-50%);text-align:center;font-size:20px;font-weight:600;text-shadow:0 1px 6px #000;pointer-events:none;width:min(90vw,640px)}
 #wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;background:#0b1216;font-size:24px;font-weight:600;text-align:center}#wait small{font-size:16px;font-weight:400;color:#b9c6cc}
@@ -84,6 +84,12 @@ body.kokpit #msg{top:49%}
   <p>Jet terlalu pelan atau hidung terlalu tinggi. Turunkan hidung dan tambah gas.</p>
   <h2>Membaca layar</h2>
   <p>Kiri: kecepatan, Mach, dan beban G. Kanan: tinggi dari laut, tinggi dari tanah, dan laju naik atau turun. Di kokpit, gas, roda, dan jarak ke Halim pindah ke layar panel. Atas: arah (U, T, S, B). Lingkaran kecil di tengah: ke mana jet sebenarnya bergerak. Kiri bawah: gas dan roda.</p></div>
+  <div><h2>Data pesawat asli</h2>
+  <p>Jet di game disetel ke angka ini. Kecepatan dalam Mach, 1 = kecepatan suara.</p>
+  <table class="asli"><tr><th></th><td>Puncak</td><td>Dekat laut</td><td>Tanpa after&shy;burner</td><td>Panjat, m/s</td><td>G</td></tr></table>
+  <p>Puncak dicapai di sekitar 11.500 m, SR-71 di 24.000 m. Tanda - berarti datanya tidak ketemu. "di bawah 1" adalah perkiraan, karena tidak ada catatan jet itu bisa lebih cepat dari suara tanpa afterburner. Kalau sumbernya beda-beda, dipakai tengahnya (panjat F-15 dan kecepatan F-18 dekat laut). Di game, panjat disetel di dekat laut pada Mach 0,85.</p>
+  <p>G F-14 mengikuti batas antara aturan armada (6,5) dan rancangannya (7,5). G SR-71, kecepatan berguling, dan sudut manuver ekstrem adalah perkiraan.</p>
+  <p>Sumber: Wikipedia (F-22, F-14, F-15, F-18, Su-57, SR-71), Aerospaceweb (F-14, F-15, F-16, F-18), AeroCorner (F-35, Su-57), MiGFlug (MiG-29). Data umum, bukan buku manual resmi.</p></div>
   </div>
 </section>
 <section id="help" hidden><h1>Bantuan</h1><p>Game berhenti dulu. Tekan H atau Esc (D-pad atas di controller) untuk lanjut terbang.</p></section>
@@ -249,24 +255,44 @@ const PLACES=[
 // lipat: sudut lipat sayap paling jauh, cuma F-14
 // cd: pengali hambatan, naik: seberapa cepat tenaga turun di udara tipis, gm: G paling besar, rr: pengali laju miring, jauh: pengali jarak kamera
 // am: batas dongakan hidung (rad) selama tombol manuver ditahan, tv: kuatnya nosel yang bisa membelok. Tanpa am: tidak bisa manuver ekstrem
+// asli: data pesawat sungguhan: Mach puncak di tempat tinggi, Mach di dekat laut, Mach tanpa afterburner (0 = di bawah kecepatan suara), panjat m/s. null = datanya tidak ada.
+// Tabel di bantuan dan setel() sama-sama memakai asli, jadi dry dan ab cuma perbandingan awal
 // oleh: pembuat, halaman, lisensi, alamat lisensi. Yang tidak punya: koleksi bohmerang, CC BY 4.0
 const SF='https://sketchfab.com/3d-models/',CCL='https://creativecommons.org/licenses/',BY='CC BY 4.0',BYU=CCL+'by/4.0/',NC='CC BY-NC-SA 4.0',NCU=CCL+'by-nc-sa/4.0/';
 const JETS={
- 'F-22':{file:'jet',nav:[6.77,-.11,-1.24,2.98,3.15,-3.09],hg:2.04,eye:[7.75,1.13],kokpit:[.345,-1.65,1.45],A:78,m:27000,dry:232e3,ab:90e3,gm:9,am:1.05,tv:.8},
- 'F-14':{file:'f14',nav:[9.75,.42,-1.76,1.65,2.85,-5.97],hg:2.72,eye:[7.61,1.14],kokpit:[.34,-2.8,1.55],A:80,m:27000,dry:148e3,ab:120e3,gm:7,rr:.75,am:.85,lipat:48*rad},
- 'F-15':{file:'f15',nav:[6.49,.05,-1.86,1.69,3.41,-5.95],hg:2.39,eye:[7.1,1.2],kokpit:[.375,-2.75,1.4],A:60,m:24000,dry:158e3,ab:101e3,gm:9,rr:.95,am:.7,oleh:['Muhamad Mirza Arrafi',SF+'mcdonnell-douglas-f-15-eagle-fighter-jet-703a300c4e0546429a9f9038b3344a5d',BY,BYU]},
- 'F-16':{file:'f16',nav:[4.69,.01,.26,0,3.31,-5.2],hg:1.88,eye:[5.25,.91],kokpit:[.32,-2.1,1.15],A:30,m:12000,dry:76e3,ab:51e3,gm:9,rr:1.3},
- 'F-18':{file:'f18',nav:[6.51,.05,-.31,1.82,3.02,-4.68],hg:2.42,eye:[6.22,1.16],kokpit:[.345,-2.85,1.55],A:50,m:20000,dry:116e3,ab:80e3,gm:7.5,rr:1.05,am:.9},
- 'F-35':{file:'f35',nav:[6.57,-.01,-1.42,2.34,2.69,-5.01],hg:2.55,eye:[6.76,.82],kokpit:[.4,-1.95,1.1],A:46,m:19500,dry:125e3,ab:66e3,gm:9,rr:.9,am:.87},
- 'MiG-29':{file:'mig29',nav:[5.68,-.05,-2.28,1.99,2.87,-4.66],hg:1.86,eye:[5.5,1.1],kokpit:[.35,-1.15,1.25],A:45,m:15000,dry:100e3,ab:63e3,gm:9,rr:1.15,am:1.3,oleh:['bohmerang',SF+'mig-29-fighter-jet-free-0a21787096244220b246ec8747e7b09c',NC,NCU]},
- 'Su-57':{file:'su57',nav:[7.08,-.09,-2.16,3.34,2.17,-3.93],hg:2.41,eye:[8.3,1.08],kokpit:[.46,-1.05,1.35],A:80,m:25000,dry:186e3,ab:108e3,gm:9,am:1.4,tv:1,oleh:['bohmerang',SF+'sukhoi-su-57-felon-fighter-jet-free-59995d6f34ba4bb7990195be3a745fc5',NC,NCU]},
+ 'F-22':{file:'jet',nav:[6.77,-.11,-1.24,2.98,3.15,-3.09],hg:2.04,eye:[7.75,1.13],kokpit:[.345,-1.65,1.45],A:78,m:27000,dry:232e3,ab:90e3,asli:[2.25,1.21,1.76,null],gm:9,am:1.05,tv:.8},
+ 'F-14':{file:'f14',nav:[9.75,.42,-1.76,1.65,2.85,-5.97],hg:2.72,eye:[7.61,1.14],kokpit:[.34,-2.8,1.55],A:80,m:27000,dry:148e3,ab:120e3,asli:[2.34,1.2,0,152],gm:7,rr:.75,am:.85,lipat:48*rad},
+ 'F-15':{file:'f15',nav:[6.49,.05,-1.86,1.69,3.41,-5.95],hg:2.39,eye:[7.1,1.2],kokpit:[.375,-2.75,1.4],A:60,m:24000,dry:158e3,ab:101e3,asli:[2.5,1.2,0,297],gm:9,rr:.95,am:.7,oleh:['Muhamad Mirza Arrafi',SF+'mcdonnell-douglas-f-15-eagle-fighter-jet-703a300c4e0546429a9f9038b3344a5d',BY,BYU]},
+ 'F-16':{file:'f16',nav:[4.69,.01,.26,0,3.31,-5.2],hg:1.88,eye:[5.25,.91],kokpit:[.32,-2.1,1.15],A:30,m:12000,dry:76e3,ab:51e3,asli:[2.05,1.2,0,254],gm:9,rr:1.3},
+ 'F-18':{file:'f18',nav:[6.51,.05,-.31,1.82,3.02,-4.68],hg:2.42,eye:[6.22,1.16],kokpit:[.345,-2.85,1.55],A:50,m:20000,dry:116e3,ab:80e3,asli:[1.8,1.08,0,228],gm:7.5,rr:1.05,am:.9},
+ 'F-35':{file:'f35',nav:[6.57,-.01,-1.42,2.34,2.69,-5.01],hg:2.55,eye:[6.76,.82],kokpit:[.4,-1.95,1.1],A:46,m:19500,dry:125e3,ab:66e3,asli:[1.6,1.06,0,203],gm:9,rr:.9,am:.87},
+ 'MiG-29':{file:'mig29',nav:[5.68,-.05,-2.28,1.99,2.87,-4.66],hg:1.86,eye:[5.5,1.1],kokpit:[.35,-1.15,1.25],A:45,m:15000,dry:100e3,ab:63e3,asli:[2.25,1.22,0,330],gm:9,rr:1.15,am:1.3,oleh:['bohmerang',SF+'mig-29-fighter-jet-free-0a21787096244220b246ec8747e7b09c',NC,NCU]},
+ 'Su-57':{file:'su57',nav:[7.08,-.09,-2.16,3.34,2.17,-3.93],hg:2.41,eye:[8.3,1.08],kokpit:[.46,-1.05,1.35],A:80,m:25000,dry:186e3,ab:108e3,asli:[2,1.1,1.3,325],gm:9,am:1.4,tv:1,oleh:['bohmerang',SF+'sukhoi-su-57-felon-fighter-jet-free-59995d6f34ba4bb7990195be3a745fc5',NC,NCU]},
  // Lisensi SR-71 melarang filenya disebar, jadi src/sr71.glb cuma ada di PC pemilik. Tanpa file itu tombolnya hilang
- 'SR-71':{file:'sr71',nav:[8.34,-.62,-6.14,3.47,2.72,-6.29],hg:3.03,eye:[16.8,-.1],kokpit:[.37,-1.05,1.1],A:167,m:45000,dry:222e3,ab:80e3,cd:.35,naik:.35,gm:3,rr:.4,jauh:1.7,oleh:['helijah',SF+'lockheed-sr-71-blackbird-1850c7bb7ac54902bd9868381ff8b652','Sketchfab Standard','https://sketchfab.com/licenses']},
+ 'SR-71':{file:'sr71',nav:[8.34,-.62,-6.14,3.47,2.72,-6.29],hg:3.03,eye:[16.8,-.1],kokpit:[.37,-1.05,1.1],A:167,m:45000,dry:222e3,ab:80e3,cd:.35,naik:.35,asli:[3.2,null,null,60],gm:3,rr:.4,jauh:1.7,oleh:['helijah',SF+'lockheed-sr-71-blackbird-1850c7bb7ac54902bd9868381ff8b652','Sketchfab Standard','https://sketchfab.com/licenses']},
 };
 for(const k in JETS)if(!$(JETS[k].file))delete JETS[k];
+// hambatan (koefisien) dan dorongan (N) pada kecepatan tertentu. wv: hambatan dekat kecepatan suara, kd dan kt: perubahan tenaga di atas Mach 0,9 tanpa dan dengan afterburner
+const suara=h=>Math.max(295,340-h*.0041),udara=h=>1.225*Math.exp(-h/8600);
+const hambat=({cd=1,wv=.03*cd},M,CL,sweep)=>.019*cd+.115*CL*CL+wv*(1-.35*sweep)*clamp((M-.9)/.2,0,1);
+const dorong=({dry,ab:AB,naik=.7,kd=0,kt=0,asli},M,rho,thr,ab)=>{const x=Math.max(0,M-.9);
+  return Math.pow(rho/1.225,naik)*(thr*dry*Math.max(.4,1+kd*x)*(1-ab)+ab*(thr*dry+AB)*(1+kt*x))*clamp((asli[0]+.15-M)/.1,0,1)}; // lewat batas aslinya: tenaga habis
+// setel dorongan dan hambatan supaya terbang datar berhenti tepat di angka asli
+function setel(j){
+  const[puncak,laut,kering,panjat]=j.asli,{A,m}=j,tinggi=puncak>3?24e3:11500;
+  const D=(h,M)=>{const V=M*suara(h),Q=.5*udara(h)*V*V;return Q*A*hambat(j,M,m*9.81/(Q*A),j.lipat?autoSweep(M):0)};
+  if(panjat){const k=(panjat*m*9.81/(.85*suara(300))+D(300,.85))/dorong(j,.85,udara(300),1,1);j.dry*=k;j.ab*=k}
+  const pas=(k,h,M,ab)=>{j[k]=0;j[k]=(D(h,M)/dorong(j,M,udara(h),1,ab)-1)/(M-.9)};
+  for(let i=0;i<30;i++){ // wv dan kt saling memengaruhi
+    pas('kt',tinggi,puncak,1);
+    if(laut){const T=dorong(j,laut,udara(300),1,1);j.wv=0;const a=D(300,laut);j.wv=1;j.wv=Math.max(.01,(T-a)/(D(300,laut)-a))}
+  }
+  pas('kd',11500,kering||.95,0);
+}
 let jet=JETS['F-22'],J=null,place=0,since=0,calm=0,mode='menu',view=0,model=null,muted=false;
 // sayap F-14: 0 terbuka, 1 terlipat penuh. Otomatis melipat antara Mach 0,6 dan 1. J.wing: 0 otomatis, 1 dilipat, 2 dibuka
 const autoSweep=m=>clamp((m-.6)/.4,0,1);
+for(const k in JETS)setel(JETS[k]);
 function spawn(i){
   place=i;let[, ,lon,lat,h,hd]=PLACES[i],v=230,gear=0,thr=.45;hd*=rad;
   if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+jet.hg;hd=RHDG;v=0;gear=1;thr=0}
@@ -282,23 +308,23 @@ const key=(...k)=>k.some(x=>K.has(x))?1:0;
 
 // ---------- fisika. Laju putar dikendalikan komputer terbang, gaya tetap dihitung sungguhan
 function step(j,c,dt,ground){
-  const P=geo(j.p),h=P.height,{u:U}=enu(P.longitude/rad,P.latitude/rad),rho=1.225*Math.exp(-h/8600),V=len(j.v),mach=V/Math.max(295,340-h*.0041);
+  const P=geo(j.p),h=P.height,{u:U}=enu(P.longitude/rad,P.latitude/rad),rho=udara(h),V=len(j.v),mach=V/suara(h);
   const L=cross(j.u,j.f); // kiri
   const vf=dot(j.v,j.f),vu=dot(j.v,j.u),vl=dot(j.v,L);
-  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.asin(clamp(vl/V,-1,1)):0,Q=.5*rho*V*V,{A,m,hg:HG,cd=1,naik=.7,gm=8,rr=1,am=.5,tv=0}=jet;
+  const a=V>3?Math.atan2(-vu,Math.max(.1,vf)):0,b=V>3?Math.asin(clamp(vl/V,-1,1)):0,Q=.5*rho*V*V,{A,m,hg:HG,gm=8,rr=1,am=.5,tv=0}=jet;
   const flap=j.gearPos*.35,as=.45;
   if(jet.lipat)j.sweep+=clamp([autoSweep(mach),1,0][j.wing]-j.sweep,-dt*.2,dt*.2); // 5 detik dari terbuka sampai terlipat
   let CL=(a>=0?Math.min(a,as):Math.max(a,-as))*3.7+flap;if(Math.abs(a)>as)CL*=Math.max(.35,1-(Math.abs(a)-as)*1.4);CL*=1-.35*j.sweep; // terlipat: daya angkat kurang, hambatan dekat kecepatan suara juga kurang
-  const wave=.03*(1-.35*j.sweep)*clamp((mach-.9)/.2,0,1),CD=.019*cd+.115*CL*CL+wave*cd+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as)+1.2*(Math.abs(a)-as)**2:0);
+  const CD=hambat(jet,mach,CL,j.sweep)+.03*j.gearPos+.07*c.brake*(j.ground?0:1)+(Math.abs(a)>as?.6*(Math.abs(a)-as)+1.2*(Math.abs(a)-as)**2:0);
   const vd=V>.5?mul(j.v,1/V):j.f,ld=norm(cross(vd,L));
   j.thr=clamp(j.thr+c.thr*.45*dt,0,1);j.ab+=((c.ab&&j.thr>.5?1:0)-j.ab)*Math.min(1,dt*3);if(c.ab)j.thr=Math.min(1,j.thr+dt*.8);
-  const thrust=(j.thr*jet.dry+j.ab*jet.ab)*Math.pow(rho/1.225,naik);
+  const thrust=dorong(jet,mach,rho,j.thr,j.ab);
   let F=mul(j.f,thrust);F=add(F,vd,-Q*A*CD);F=add(F,ld,Q*A*CL);F=add(F,L,-Q*A*1.1*b);
   j.g=dot(F,j.u)/(m*9.81);F=add(F,U,-m*9.81);
   // putaran
   // manuver: batas hidung dilepas, tapi cuma kalau sayapnya tidak akan kena lebih dari sekitar 1,3 kali gm
   const man=j.man=c.man&&am>.5&&!j.ground?clamp((1.3-Q*A*as*3.7/(m*9.81*gm))/.3,0,1):0,lim=.5+(am-.5)*man,nos=man*tv*j.thr;
-  const au=Math.max(clamp(Q/4500,0,1),nos),gmax=Math.max(.12,1.2*man,Math.min(1.05,gm*9.81/Math.max(V,40)));
+  const au=Math.max(clamp(Q/4500,0,1),nos),gmax=Math.max(1.2*man,Math.min(1.05,(gm-dot(j.u,U))*9.81/Math.max(V,40)));
   let q=c.pitch*(c.pitch>0?gmax:gmax*.45)*au;
   if(q>0)q*=clamp((lim-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
   if(!j.ground){q-=Math.min(1.2,Math.max(0,a-lim+.08)*2.5);if(V<65)q-=(1-nos)*(65-V)*.012*Math.max(0,dot(j.f,U)+.3)}
@@ -544,6 +570,7 @@ function sound(){
 function noise(){if(!au)return;const j=J,t=au.c.currentTime;au.v.gain.setTargetAtTime(mode=='fly'&&!muted?.12+j.thr*.2+j.ab*.35:0,t,.12);au.f.frequency.setTargetAtTime(250+j.thr*900+j.ab*700+j.V*1.5,t,.1);au.o.frequency.setTargetAtTime(180+j.thr*520,t,.2)}
 
 // ---------- jalan
+for(const k in JETS){const[p,l,t,c]=JETS[k].asli,a=x=>x==null?'-':String(x).replace('.',','),r=document.querySelector('.asli').insertRow();r.innerHTML=`<th>${k}</th>`+[a(p),a(l),t==0?'di bawah 1':a(t),a(c),a(JETS[k].gm)].map(x=>`<td>${x}</td>`).join('')}
 {const d=$('info').cloneNode(true);d.removeAttribute('id');d.className='info';$('help').append(d)} // isi bantuan sama dengan di menu
 // mode 'help': fisika diam karena bukan 'fly'
 function help(on){mode=on?'help':'fly';$('help').hidden=!on;$('msg').textContent='';K.clear()}

@@ -236,6 +236,32 @@ function setMalam(on){
 const shine=m=>m.imageBasedLighting.imageBasedLightingFactor=malam?new C.Cartesian2(.25,.25):new C.Cartesian2(1.7,1.7);
 const cache={}; // model pesawat yang sudah dimuat
 
+// ---------- tekstur tanah: foto satelit cuma 0,6 m per piksel, jadi buram dari dekat. Ditambah bintik halus yang hilang di kejauhan
+const grain=(()=>{
+  const n=512,o=new Float32Array(n*n),c=document.createElement('canvas');c.width=c.height=n;
+  for(const[f,a]of[[8,.5],[16,.6],[32,.7],[64,.8],[128,.8],[256,.6]]){ // bintik acak enam ukuran, tepinya nyambung
+    const r=Float32Array.from({length:f*f},()=>Math.random()-.5),s=n/f;
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=x/s|0,j=y/s|0,I=(i+1)%f,J=(j+1)%f,u=x/s-i,v=y/s-j,p=u*u*(3-2*u),q=v*v*(3-2*v);
+      o[y*n+x]+=a*((r[j*f+i]*(1-p)+r[j*f+I]*p)*(1-q)+(r[J*f+i]*(1-p)+r[J*f+I]*p)*q)}
+  }
+  const g=c.getContext('2d'),d=g.createImageData(n,n);for(let i=0;i<n*n;i++){d.data.fill(clamp(128+o[i]*130,0,255),i*4,i*4+3);d.data[i*4+3]=255}g.putImageData(d,0,0);
+  const t=new C.Texture({context:S.context,source:c});t.generateMipmap();
+  t.sampler=new C.Sampler({wrapS:C.TextureWrap.REPEAT,wrapT:C.TextureWrap.REPEAT,minificationFilter:C.TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,maximumAnisotropy:8});
+  const m=new C.Material({translucent:false,fabric:{uniforms:{bintik:C.Material.DefaultImageId,timur:new C.Cartesian3(1,0,0),utara:new C.Cartesian3(0,1,0),geser:new C.Cartesian2(),terang:1},source:`
+czm_material czm_getMaterial(czm_materialInput m){
+  czm_material o=czm_getDefaultMaterial(m);
+  float d=length(m.positionToEyeEC);
+  vec3 w=(czm_inverseView*vec4(-m.positionToEyeEC,0.)).xyz;
+  vec2 p=vec2(dot(w,timur),dot(w,utara))+geser; // meter; semua ukuran ulangan di bawah harus membagi habis 32
+  float a=(texture(bintik,p/4.).r-.5)*(1.-smoothstep(30.,160.,d)),b=(texture(bintik,p.yx/32.).r-.5)*(1.-smoothstep(250.,1400.,d));
+  float k=(a*.65+b*.75)*smoothstep(.2,1.5,m.height); // laut (tinggi 0) tetap polos
+  o.diffuse=k>0.?vec3(.8,.78,.68)*terang:vec3(.03,.04,.02);o.alpha=min(abs(k),.5);
+  return o;
+}`}});
+  m.uniforms.bintik=t;return m;
+})();
+let gE=[1,0,0],gN=[0,1,0]; // timur dan utara di tempat mulai, tetap selama terbang supaya bintiknya tidak bergeser
+
 // ---------- tempat mulai: nama, keterangan, lon, lat, tinggi (m), arah (derajat)
 const PLACES=[
  ['Lepas landas dari Halim','Mulai di ujung landasan 06',0,0,0,0],
@@ -301,7 +327,7 @@ function spawn(i){
   const{e,n,u}=enu(lon,lat),f=add(mul(e,Math.sin(hd)),n,Math.cos(hd));
   J={p:ecef(lon,lat,h),v:mul(f,v),f,u,q:0,r:0,y:0,thr,ab:0,gear,gearPos:gear,ground:i==0,g:1,a:0,V:v,gh:RH,sink:0,t:0,h,agl:h-RH,mach:0,wing:0,sweep:jet.lipat?autoSweep(v/340):0};
   setMalam(pilihan??gelap(lon));
-  camF=f;camU=u;orbit=[0,0];
+  camF=f;camU=u;orbit=[0,0];gE=e;gN=n;
 }
 const K=new Set();
 const key=(...k)=>k.some(x=>K.has(x))?1:0;
@@ -395,6 +421,7 @@ function camera(dt,now){
   if(mode=='fly'){const k=(j.ab*.0011+clamp(Math.abs(j.g)-4,0,5)*.0006+(j.ground?Math.min(j.V,80)*.000012:0));f=norm(add(add(f,u,(Math.random()-.5)*k),cross(u,f),(Math.random()-.5)*k))}
   cam.frustum.fov=((view==1&&mode!='menu'?72:62)+clamp(j.V/400,0,1)*(view==1?6:14)+j.ab*4)*rad; // kokpit: cukup lebar untuk kaca HUD dan panel sekaligus
   cam.setView({destination:c3(pos),orientation:{direction:c3(f),up:c3(u)}});
+  const q=grain.uniforms;q.timur=c3(gE);q.utara=c3(gN);q.geser=new C.Cartesian2(dot(pos,gE)%32,dot(pos,gN)%32);q.terang=foto.brightness;
 }
 const SIRIP=['ailL','ailR','flapL','flapR','elevL','elevR','rud','rudL','rudR'];
 let nodes={},navOn=false;
@@ -626,7 +653,7 @@ function sim(t){const c=input();const n=Math.ceil(t/.01);J.gh=groundAt(J.p,J.gh)
 const QUAL=[['Tinggi',1,2,4,false,2048],['Sedang',1,2.7,1,true,1024],['Ringan',.8,4,1,true,0],['Kentang',.6,6,1,false,0]];
 let qual,fps=60;
 // tileCacheSize: peta di luar layar tetap disimpan, supaya tidak burik lagi waktu kamera menoleh balik. Tinggi 5000, makin kasar makin sedikit
-function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;G.maximumScreenSpaceError=e;G.tileCacheSize=2e4/e/e;S.msaaSamples=m;S.postProcessStages.fxaa.enabled=f;if(sh){S.shadowMap.size=sh;S.shadowMap.softShadows=i==0}slow=0;fps=60}
+function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;G.maximumScreenSpaceError=e;G.tileCacheSize=2e4/e/e;G.material=i<2?grain:undefined;S.msaaSamples=m;S.postProcessStages.fxaa.enabled=f;if(sh){S.shadowMap.size=sh;S.shadowMap.softShadows=i==0}slow=0;fps=60}
 let last=performance.now(),slow=0;setQual(APP?0:1); // versi aplikasi jalan di GPU kencang
 function frame(){
   const now=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;

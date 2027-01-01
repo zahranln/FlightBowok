@@ -61,7 +61,7 @@ body.kokpit #msg{top:49%}
     <tr><th>Gas tambah / kurang</th><td>X / Z</td><td>RT / LT</td></tr>
     <tr><th>Afterburner</th><td>tahan Spasi</td><td>tahan A</td></tr>
     <tr><th>Rem</th><td>tahan B</td><td>tahan B</td></tr>
-    <tr><th>Manuver ekstrem, hidung boleh jauh mendongak</th><td>tahan T</td><td>tahan tekan stik kiri</td></tr>
+    <tr><th>Manuver ekstrem, rem mendadak</th><td>tahan T</td><td>tahan LT dan RT bareng</td></tr>
     <tr><th>Roda naik / turun</th><td>G</td><td>X</td></tr>
     <tr><th>Sayap F-14: otomatis, dilipat, dibuka</th><td>F</td><td>D-pad kanan</td></tr>
     <tr><th>Ganti kamera: belakang, kokpit, jauh</th><td>C</td><td>Y</td></tr>
@@ -85,7 +85,7 @@ body.kokpit #msg{top:49%}
   <h2>Belok</h2>
   <p>Miringkan jet dengan A / D, lalu tahan W supaya berbelok. Jet tidak kembali datar sendiri, jadi miringkan balik sesudahnya.</p>
   <h2>Manuver ekstrem</h2>
-  <p>Pelankan jet sampai sekitar 450 km/j, lalu tahan T dan W bersamaan (tekan stik kiri sambil didorong ke atas). Hidung mendongak jauh sementara jet tetap melaju ke depan. Lepas keduanya supaya hidung turun lagi, lalu tambah gas. Su-57 dan MiG-29 paling jauh, F-22 dan Su-57 tetap bisa dikemudikan waktu sangat pelan karena noselnya membelok. F-16 dan SR-71 tidak bisa. Lakukan di atas 1.000 m.</p>
+  <p>Tahan T (LT dan RT bareng), di kecepatan berapa pun. Hidung mendongak sendiri dan kecepatan langsung turun drastis, seperti rem mendadak. Miringkan jet dulu kalau mau berbelok tajam, dan dorong S (stik ke bawah) kalau hidungnya terlalu jauh. Lepas supaya hidung turun lagi, lalu tambah gas. Su-57 dan MiG-29 mendongak paling jauh. F-22 dan Su-57 tetap bisa dikemudikan waktu sangat pelan karena noselnya membelok. F-16 dan SR-71 tidak bisa. Kalau ditahan terlalu lama jet jadi sangat pelan dan jatuh, jadi lakukan di atas 1.000 m.</p>
   <h2>Mendarat</h2>
   <p>Roda turun, 260 sampai 300 km/j, sayap datar, hidung sedikit naik. Turun pelan: lebih dari 7 m/s waktu menyentuh tanah berarti nabrak. Sesudah menyentuh tanah, tahan Z dan B (LT dan B).</p>
   <h2>Kalau muncul STALL</h2>
@@ -353,18 +353,20 @@ function step(j,c,dt,ground){
   const vd=V>.5?mul(j.v,1/V):j.f,ld=norm(cross(vd,L));
   j.thr=clamp(j.thr+c.thr*.45*dt,0,1);j.ab+=((c.ab&&j.thr>.5?1:0)-j.ab)*Math.min(1,dt*3);if(c.ab)j.thr=Math.min(1,j.thr+dt*.8);
   const thrust=dorong(jet,mach,rho,j.thr,j.ab);
-  let F=mul(j.f,thrust);F=add(F,vd,-Q*A*CD);F=add(F,ld,Q*A*CL);F=add(F,L,-Q*A*1.1*b);
+  // manuver (tombol T): bisa dari kecepatan berapa pun. Makin jauh hidung mendongak makin kuat remnya, sampai 9 G, dan jet tetap melaju lurus karena daya angkatnya hilang.
+  // Daya angkat dan hambatan dibatasi supaya di kecepatan tinggi sayapnya tidak kena puluhan G
+  const man=j.man=c.man&&am>.5&&!j.ground?1:0,rem=man*clamp((a-.15)/.5,0,1),W=m*9.81,pitch=man&&!c.pitch?1:c.pitch;
+  let F=mul(j.f,thrust);F=add(F,vd,-Math.max(Math.min(Q*A*CD,6*W),rem*m*clamp((V-60)*.6,0,88)));F=add(F,ld,clamp(Q*A*CL,-1.1*gm*W,1.1*gm*W)*(1-.8*rem));F=add(F,L,-Q*A*1.1*b);
   j.g=dot(F,j.u)/(m*9.81);F=add(F,U,-m*9.81);
   // putaran
-  // manuver: batas hidung dilepas, tapi cuma kalau sayapnya tidak akan kena lebih dari sekitar 1,3 kali gm
-  const man=j.man=c.man&&am>.5&&!j.ground?clamp((1.3-Q*A*as*3.7/(m*9.81*gm))/.3,0,1):0,lim=.5+(am-.5)*man,nos=man*tv*j.thr;
+  const lim=.5+(am-.5)*man,nos=man*tv*j.thr;
   const au=Math.max(clamp(Q/4500,0,1),nos),gmax=Math.max(1.2*man,Math.min(1.05,(gm-dot(j.u,U))*9.81/Math.max(V,40)));
-  let q=c.pitch*(c.pitch>0?gmax:gmax*.45)*au;
+  let q=pitch*(pitch>0?gmax:gmax*.45)*au;
   if(q>0)q*=clamp((lim-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
   if(!j.ground){q-=Math.min(1.2,Math.max(0,a-lim+.08)*2.5);if(V<65)q-=(1-nos)*(65-V)*.012*Math.max(0,dot(j.f,U)+.3)}
   // stik dilepas: komputer terbang menjaga arah lintasan (naik, datar, atau turun) yang terakhir
   const gam=V>5?Math.asin(clamp(dot(j.v,U)/V,-1,1)):0,up=dot(j.u,U);
-  if(c.pitch||j.ground||Math.abs(j.q)>.12||j.hold==null)j.hold=gam;
+  if(pitch||j.ground||Math.abs(j.q)>.12||j.hold==null)j.hold=gam;
   else if(up>.25&&a<.3)q+=clamp((j.hold-gam)*1.1,-.12,.12)*au;
   // hidung jauh mendongak: jet berputar mengelilingi arah terbangnya, lebih pelan, bukan mengelilingi badannya
   const hi=clamp((a-.5)/.2,0,1),rs=c.roll*3.4*rr*au*(1-.7*hi),r=rs*(1-hi+hi*Math.cos(a)),y=c.yaw*(.28+.5*nos)*au+b*1.6*au-rs*hi*Math.sin(a);
@@ -591,7 +593,7 @@ function hud(){
 }
 function pesan(j){
   let m='';const manuver=input().man;
-  if(!j.ground){if((manuver||j.a<=.4&&j.V>=58)&&j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';else if(manuver&&!jet.am)m='Jet ini tidak bisa manuver ekstrem';else if(manuver&&!j.man)m='Terlalu kencang untuk manuver, pelankan dulu';else if(j.man)m=`Manuver: hidung ${Math.round(j.a/rad)}° dari arah terbang`;else if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';
+  if(!j.ground){if((manuver||j.a<=.4&&j.V>=58)&&j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';else if(manuver&&!jet.am)m='Jet ini tidak bisa manuver ekstrem';else if(j.man)m=`Manuver: hidung ${Math.round(j.a/rad)}°, ${Math.round(j.V*3.6)} km/j`;else if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';
     else if(j.touch==null&&place==0&&j.gear&&j.agl>15)m=`Tekan ${padOn?'X':'G'} untuk melipat roda`}
   else if(j.touch!=null)m=j.V<1?`Mendarat mulus. Sentuhan ${j.touch.toFixed(1)} m/s.`:`Rem: tahan ${padOn?'LT':'Z'} dan B`;
   else if(j.V<1&&j.thr<.05)m=`Tahan ${padOn?'A':'Spasi'} untuk lepas landas`;else if(j.V>70)m=padOn?'Stik kiri ke atas pelan':'Tahan W pelan';
@@ -662,7 +664,7 @@ function pad(dt){
   if(ax[1]<-.1)now[12]=true;if(ax[1]>.1)now[13]=true;if(ax[0]<-.1)now[14]=true;if(ax[0]>.1)now[15]=true; // stik kiri juga memindah pilihan di menu
   const hit=i=>now[i]&&!padOld[i];
   if(now.some(x=>x)||ax.some(x=>x))padOn=true;
-  padIn={pitch:-ax[1],roll:ax[0],yaw:b[4]-b[5],thr:b[7]-b[6],ab:b[0]>.5?1:0,brake:b[1],man:b[10]>.5?1:0};
+  padIn={pitch:-ax[1],roll:ax[0],yaw:b[4]-b[5],thr:b[7]-b[6],ab:b[0]>.5?1:0,brake:b[1],man:b[6]>.5&&b[7]>.5?1:0};
   if(!now[11]&&!lurus&&mode=='fly'){orbit[0]-=ax[2]*2.5*dt;orbit[1]=clamp(orbit[1]+ax[3]*1.8*dt,-1.2,1.2)} // stik yang ikut tergeser waktu ditekan diabaikan
   if(mode=='menu'||mode=='help')$(mode).scrollTop+=ax[3]*900*dt; // stik kanan menggulung
   if(mode=='menu'){

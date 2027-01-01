@@ -1,5 +1,6 @@
 // uji fisika, dijalankan di dalam halaman lewat `npm test`. Butuh window.game dari src/game.html
 (async()=>{const G=game,R=[],ok=(n,c,x)=>R.push((c?'ok   ':'GAGAL ')+n+'  '+x);
+const duaFrame=async()=>{for(let i=0;i<2;i++)await new Promise(r=>{const b=G.W.scene.postRender.addEventListener(()=>{b();r()})})}; // tunggu layar tergambar ulang, bukan waktu tetap: komputer uji bisa sangat lambat
 const Z={pitch:0,roll:0,yaw:0,thr:0,ab:0,brake:0},run=(s,c,gr,stop)=>{let w;for(let t=0;t<s&&!w;t+=.01){const o=typeof c=='function'?c(G.J):c;w=G.step(G.J,{...Z,...o},.01,gr(G.J));if(stop&&stop(G.J))break}return w};
 const gr=()=>26,km=()=>G.J.V*3.6;
 G.spawn(0);let w=run(20,{},gr);ok('diam di landasan',!w&&G.J.V<.01,km());
@@ -58,7 +59,7 @@ G.view=0;atur([0,0,1,0],11);G.pad(.1);ok('stik tergeser waktu ditekan diabaikan'
 // bantuan: jet berhenti, isinya ada, dan stik ke atas tidak membukanya
 while(G.mode=='load')await new Promise(r=>setTimeout(r,100));atur([0,-1,0,0]);G.pad(.01);atur(O);G.pad(.01);ok('stik atas tidak membuka bantuan',G.mode=='fly',G.mode);
 atur(O,13);G.pad(.01);atur(O);G.pad(.01);ok('D-pad bawah: malam',G.malam,'');tekan(13);ok('D-pad bawah lagi: siang',!G.malam,'');
-tekan(14);await new Promise(r=>setTimeout(r,300));ok('D-pad kiri: lampu pesawat nyala',G.NAV.show&&Cesium.Cartesian3.distance(G.NAV._baseVolumeWC.center,new Cesium.Cartesian3(...G.J.p))<50,'');dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));for(let i=0;i<2;i++)await new Promise(r=>{const b=G.W.scene.postRender.addEventListener(()=>{b();r()})});ok('L: lampu pesawat mati',!G.NAV.show,'');
+tekan(14);await duaFrame();ok('D-pad kiri: lampu pesawat nyala',G.NAV.show&&Cesium.Cartesian3.distance(G.NAV._baseVolumeWC.center,new Cesium.Cartesian3(...G.J.p))<50,'');dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}));await duaFrame();ok('L: lampu pesawat mati',!G.NAV.show,'');
 tekan(12);const th=G.J.t;await new Promise(r=>setTimeout(r,300));ok('D-pad atas: bantuan terbuka, jet berhenti',G.mode=='help'&&G.J.t==th&&document.getElementById('help').innerText.includes('Afterburner'),G.mode);tekan(12);ok('D-pad atas lagi: lanjut terbang',G.mode=='fly',G.mode);
 for(const[k,m]of[['KeyH','help'],['Escape','fly'],['KeyH','help'],['KeyH','fly']]){dispatchEvent(new KeyboardEvent('keydown',{code:k}));ok(k+' -> '+m,G.mode==m&&document.getElementById('help').hidden==(m=='fly'),G.mode)}
 navigator.getGamepads=()=>[null];G.pad(.01);G.spawn(2);G.sim(.3);ok('controller dicabut: kemudi netral',Math.abs(nx('u',ar.e))<.001,'');navigator.getGamepads=asli;
@@ -91,7 +92,9 @@ for(const k in G.JETS){await G.pick(k);const am=(G.jet.am??.5)*57.3;let a=0,g=0;
  const jauh=()=>-9e3;const ke=(h,v)=>{G.spawn(2);const P=G.geo(G.J.p),c=Cesium.Cartesian3.fromRadians(P.longitude,P.latitude,h);G.J.p=[c.x,c.y,c.z];G.J.v=G.J.f.map(x=>x*v);G.J.thr=.8};
  ke(2000,125);run(2.5,ukur({pitch:1}),jauh);const biasa=a;a=0;ke(2000,125);w=run(2.5,ukur({pitch:1,man:1}),jauh);const ekstrem=a;run(3,{},jauh);
  ok(k+' manuver ekstrem',!w&&biasa<32&&(G.jet.am?ekstrem>biasa+5&&ekstrem<am+6:Math.abs(ekstrem-biasa)<1)&&G.J.a<.45,`biasa ${biasa.toFixed(0)}°, T ${ekstrem.toFixed(0)}°, 3 dtk sesudah lepas ${sudutA().toFixed(0)}°, ${km().toFixed(0)} km/j`);
- let gt=0;for(const v of[150,180,200,220,250,300]){g=0;ke(2000,v);run(3,ukur({pitch:1,man:1,ab:1}),jauh);gt=Math.max(gt,g)}ok(k+' G dengan T tetap wajar',gt<(G.jet.gm??8)*1.45,gt.toFixed(1));
+ let gt=0;for(const v of[150,200,250,300,450,650]){g=0;ke(2000,v);run(3,ukur({pitch:1,man:1,ab:1}),jauh);gt=Math.max(gt,g)}
+ if(G.jet.am)for(const v of[140,250,500]){ke(v>300?11000:2000,v);const h=G.J.h=v>300?11000:2000;run(2,{man:1},jauh);const v2=G.J.V,naik=G.J.h-h;run(2.5,{},jauh);ok(k+' rem mendadak dari '+Math.round(v*3.6)+' km/j',v2<v*{140:.72,250:.65,500:.8}[v]&&v2>55&&G.J.a<.45,`${Math.round(v2*3.6)} km/j dalam 2 detik, naik ${naik.toFixed(0)} m, hidung sesudahnya ${sudutA().toFixed(0)}°`)}
+ ok(k+' G dengan T tetap wajar',gt<(G.jet.gm??8)*1.45,gt.toFixed(1));
  ke(2000,125);run(6,j=>({pitch:1,roll:1,yaw:1,man:1,ab:1}),jauh);ok(k+' semua kemudi sambil T tetap waras',isFinite(G.J.V)&&G.J.V<250,km().toFixed(0));
  ke(2000,230);const u0=G.J.u;run(.5,{roll:1},jauh);miring[k]=Math.acos(Math.min(1,G.J.u.reduce((s,v,i)=>s+v*u0[i],0)))*57.3;
  ke(2000,45);run(1.5,{pitch:1,man:1,ab:1},jauh);angkat[k]=Math.asin(G.J.f.reduce((s,v,i)=>s+v*G.enu(106.8272,-6.215).u[i],0))*57.3;
@@ -99,7 +102,7 @@ for(const k in G.JETS){await G.pick(k);const am=(G.jet.am??.5)*57.3;let a=0,g=0;
 ok('F-16 paling cepat berguling, F-14 paling lambat',['F-15','F-18','F-22','F-35','MiG-29','Su-57'].every(k=>miring[k]<miring['F-16']&&miring[k]>miring['F-14']),JSON.stringify(miring));
 ok('160 km/j: nosel F-22 dan Su-57 masih mengangkat hidung, F-15 tidak',Math.min(angkat['F-22'],angkat['Su-57'])>angkat['F-15']+15,JSON.stringify(angkat));
 await G.pick('F-22');G.spawn(2);G.J.v=G.J.f.map(x=>x*125);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));G.sim(.1);ok('T menyalakan manuver',G.J.man>.9,G.J.man);dispatchEvent(new KeyboardEvent('keyup',{code:'KeyT'}));G.sim(.1);ok('T dilepas: batas kembali',G.J.man==0,'');
-navigator.getGamepads=()=>[null,gp];tes(O,[10],.1);G.J.v=G.J.f.map(x=>x*125);atur(O,10);G.pad(.01);G.sim(.1);ok('tekan stik kiri: manuver',G.J.man>.9,'');atur(O);G.pad(.01);navigator.getGamepads=asli;
+navigator.getGamepads=()=>[null,gp];tes(O,[],.1);G.J.v=G.J.f.map(x=>x*125);{const gas=G.J.thr;atur(O,6,7);G.pad(.01);G.sim(.1);ok('LT dan RT bareng: manuver, gas tetap',G.J.man==1&&G.J.thr==gas&&G.J.q>.1,'');for(const i of[6,7]){atur(O,i);G.pad(.01);G.sim(.1);ok((i==6?'LT':'RT')+' saja: bukan manuver',G.J.man==0,'')}};atur(O);G.pad(.01);navigator.getGamepads=asli;
 // data asli: sedikit di bawah angka asli jet harus masih bertambah kencang, sedikit di atasnya melambat
 for(const k in G.JETS){await G.pick(k);const[puncak,laut,kering,panjat]=G.jet.asli,tinggi=puncak>3?24e3:11500,jauh=()=>-9e3;
  const pos=(h,M)=>{G.spawn(2);const P=G.geo(G.J.p),c=Cesium.Cartesian3.fromRadians(P.longitude,P.latitude,h);G.J.p=[c.x,c.y,c.z];G.J.v=G.J.f.map(x=>x*M*Math.max(295,340-h*.0041));G.J.thr=1;G.J.h=h;if(G.jet.lipat)G.J.sweep=Math.max(0,Math.min(1,(M-.6)/.4))};
@@ -118,7 +121,7 @@ for(const k in G.JETS){await G.pick(k);const f=G.JETS[k].file,sisi=['F-22','F-16
 dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));frame();ok('menu: kokpit disembunyikan, badan pesawat utuh',!K.m.show&&G.model.customShader.uniforms.u_ck.value==0,'');G.view=0}
 // sayap F-14
 await G.pick('F-14');G.spawn(2);const s0=G.J.sweep,wl=G.model.getNode('wingL'),wr=G.model.getNode('wingR');run(60,{ab:1},gr);ok('F-14 kencang: sayap melipat sendiri',s0<.3&&G.J.sweep>.95,s0.toFixed(2)+' -> '+G.J.sweep.toFixed(2));
-await new Promise(r=>setTimeout(r,300));ok('sayap F-14 di layar: dua-duanya ke belakang',wl.matrix[2]<-.7&&wr.matrix[2]>.7,wl.matrix[2].toFixed(2)+' '+wr.matrix[2].toFixed(2));
+await duaFrame();ok('sayap F-14 di layar: dua-duanya ke belakang',wl.matrix[2]<-.7&&wr.matrix[2]>.7,wl.matrix[2].toFixed(2)+' '+wr.matrix[2].toFixed(2));
 G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(15);run(6,{},gr);ok('D-pad kanan: sayap dilipat',G.J.wing==1&&G.J.sweep>.99,'');G.K.clear();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));run(6,{},gr);ok('F: sayap dibuka',G.J.wing==2&&G.J.sweep<.01,'');
 await G.pick(Object.keys(G.JETS).at(-1));G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(9);tekan(5);await new Promise(r=>setTimeout(r,500));ok('RB di menu ganti pesawat',G.jet==G.JETS['F-22'],'');navigator.getGamepads=asli;
 for(const k in G.JETS){await G.pick(k);ok('kredit '+k,document.getElementById('oleh').textContent==(G.JETS[k].oleh?.[0]??'bohmerang')&&document.getElementById('lisensi').href.startsWith('https://'),document.getElementById('lisensi').textContent)}

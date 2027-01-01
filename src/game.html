@@ -18,7 +18,7 @@ h1{font-size:44px;line-height:1;margin:0 0 6px;font-weight:800}
 h2{font-size:18px;margin:22px 0 8px}
 p{margin:0 0 10px}
 button{font:inherit;color:var(--ink);background:#22313a;border:0;border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;text-align:left}
-button:hover{background:#31454f}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button:hover{background:#31454f}button:focus-visible,.pad button:focus{outline:3px solid var(--hot);outline-offset:2px}
 button:disabled{opacity:.45;cursor:wait}
 #places{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
@@ -34,7 +34,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
 <div id="globe"></div>
 <canvas id="hud"></canvas>
 <div id="msg" role="status"></div>
-<div id="wait" role="status" hidden><span id="where"></span><small>Esc: kembali ke menu</small></div>
+<div id="wait" role="status" hidden><span id="where"></span><small>Esc atau tombol Menu: kembali ke menu</small></div>
 <div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). F-22: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
 <section id="menu">
   <h1>Raptor 1:1</h1>
@@ -53,10 +53,20 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
     <dt>R / Esc</dt><dd>ulang / menu</dd>
     <dt>M / V</dt><dd>suara / mutu gambar</dd>
   </dl>
+  <h2>Controller Xbox</h2>
+  <dl>
+    <dt>Stik kiri</dt><dd>atas / bawah: hidung naik / turun, kiri / kanan: miring</dd>
+    <dt>Stik kanan</dt><dd>melihat sekeliling</dd>
+    <dt>RT / LT</dt><dd>gas tambah / kurang</dd>
+    <dt>A</dt><dd>tahan untuk afterburner, pilih di menu</dd>
+    <dt>LB / RB</dt><dd>belok ekor, dan setir di landasan</dd>
+    <dt>B / X / Y</dt><dd>rem / roda / ganti kamera</dd>
+    <dt>View / Menu</dt><dd>ulang / menu</dd>
+  </dl>
   <h2>Lepas landas</h2>
-  <p>Tahan Spasi, tunggu 260 km/j, tahan W sebentar, lalu tekan G.</p>
+  <p>Tahan Spasi, tunggu 260 km/j, tahan W sebentar, lalu tekan G. Di controller: tahan A, stik kiri ke atas, lalu X.</p>
   <h2>Mendarat</h2>
-  <p>Roda turun, 260 sampai 300 km/j, hidung sedikit naik, turun pelan. Sesudah menyentuh tanah, tahan Z dan B.</p>
+  <p>Roda turun, 260 sampai 300 km/j, hidung sedikit naik, turun pelan. Sesudah menyentuh tanah, tahan Z dan B (controller: LT dan B).</p>
 </section>
 <section id="crash" hidden><h1>Nabrak</h1><p id="why"></p><button id="again">Ulangi dari titik awal</button></section>
 
@@ -236,7 +246,7 @@ addEventListener('pointermove',e=>{if(!drag)return;orbit[0]-=(e.clientX-drag[0])
 $('globe').addEventListener('wheel',e=>zoom=clamp(zoom*(1+e.deltaY*.001),.5,4),{passive:true});
 function camera(dt,now){
   const j=J,s=mode=='menu'?1:Math.min(1,dt*5);
-  if(!drag&&mode=='fly')orbit=orbit.map(x=>x*Math.exp(-dt*1.2));
+  if(!drag&&!padLook&&mode=='fly')orbit=orbit.map(x=>x*Math.exp(-dt*1.2));
   camF=norm(add(mul(camF,1-s),j.f,s));camU=norm(add(mul(camU,1-s),j.u,s));camU=norm(add(camU,camF,-dot(camU,camF)));
   const U=enu(...(g=>[g.longitude/rad,g.latitude/rad])(geo(j.p))).u;
   let f=camF,u=camU,pos,yaw=orbit[0],pitch=orbit[1];
@@ -297,16 +307,16 @@ function hud(){
   if(ds<8e4&&!j.ground)txt(`Halim ${(ds/1000).toFixed(1)} km, arah ${Math.round((Math.atan2(dx,dy)/rad+360)%360)}°`,X,h-44);
   let m='';
   if(!j.ground){if(j.a>.4||j.V<58)m='STALL, turunkan hidung dan tambah gas';else if(j.agl/Math.max(1,j.sink)<4&&j.sink>12)m='NAIK! TANAH!';
-    else if(j.touch==null&&place==0&&j.gear&&j.agl>15)m='Tekan G untuk melipat roda'}
-  else if(j.touch!=null)m=j.V<1?`Mendarat mulus. Sentuhan ${j.touch.toFixed(1)} m/s.`:'Rem: tahan Z dan B';
-  else if(j.V<1&&j.thr<.05)m='Tahan Spasi untuk lepas landas';else if(j.V>70)m='Tahan W pelan';
+    else if(j.touch==null&&place==0&&j.gear&&j.agl>15)m=`Tekan ${padOn?'X':'G'} untuk melipat roda`}
+  else if(j.touch!=null)m=j.V<1?`Mendarat mulus. Sentuhan ${j.touch.toFixed(1)} m/s.`:`Rem: tahan ${padOn?'LT':'Z'} dan B`;
+  else if(j.V<1&&j.thr<.05)m=`Tahan ${padOn?'A':'Spasi'} untuk lepas landas`;else if(j.V>70)m=padOn?'Stik kiri ke atas pelan':'Tahan W pelan';
   if($('msg').textContent!=m)$('msg').textContent=m;
 }
 
 // ---------- suara mesin
 let au=null;
 function sound(){
-  if(au)return;try{const c=new AudioContext(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.96+(Math.random()*2-1)*.04;d[i]=l*6}
+  if(au){au.c.resume();return}try{const c=new AudioContext(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.96+(Math.random()*2-1)*.04;d[i]=l*6}
   const s=c.createBufferSource();s.buffer=b;s.loop=true;const f=c.createBiquadFilter();f.type='lowpass';const v=c.createGain();v.gain.value=0;s.connect(f).connect(v);
   const o=c.createOscillator();o.type='sawtooth';const ov=c.createGain();ov.gain.value=.012;o.connect(ov).connect(v);v.connect(c.destination);s.start();o.start();au={c,f,v,o}}catch{}
 }
@@ -324,14 +334,36 @@ let peek;for(const ev of['mouseover','focusin'])$('places').addEventListener(ev,
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.code;
   if(mode=='fly'&&/^(Space|Arrow)/.test(k))e.preventDefault();
-  if(e.repeat)return;K.add(k);
+  if(e.repeat)return;K.add(k);padOn=false;act(k);
+});
+function act(k){
   if(k=='KeyM')muted=!muted;if(k=='KeyV')setQual((qual+1)%QUAL.length);
   if(k=='Escape'&&mode!='menu')menu();
   if(mode=='menu')return;
   if(k=='KeyR')fly(place);if(k=='KeyC')view=(view+1)%3;if(k=='KeyG'&&!J.ground)J.gear=1-J.gear;
-});
+}
 addEventListener('keyup',e=>K.delete(e.code));addEventListener('blur',()=>K.clear());
-const input=()=>({pitch:key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB')});
+// controller Xbox (tata letak 'standard'). Stik dikuadratkan supaya gerakan kecil halus
+const AXIS0={pitch:0,roll:0,yaw:0,thr:0,ab:0,brake:0};
+let padIn=AXIS0,padOld=[],padOn=false,padLook=false;
+function pad(dt){
+  const p=[...navigator.getGamepads()].find(p=>p?.mapping=='standard');
+  if(!p){padIn=AXIS0;padOld=[];padOn=padLook=false;return}
+  const ax=p.axes.map(x=>{const v=clamp((Math.abs(x)-.15)/.8,0,1);return Math.sign(x)*v*v}),b=p.buttons.map(x=>x.value),now=b.map(x=>x>.5);
+  if(ax[1]<-.1)now[12]=true;if(ax[1]>.1)now[13]=true;if(ax[0]<-.1)now[14]=true;if(ax[0]>.1)now[15]=true; // stik kiri juga memindah pilihan di menu
+  const hit=i=>now[i]&&!padOld[i];
+  if(now.some(x=>x)||ax.some(x=>x))padOn=true;
+  padIn={pitch:-ax[1],roll:ax[0],yaw:b[4]-b[5],thr:b[7]-b[6],ab:b[0]>.5?1:0,brake:b[1]};
+  padLook=!!(ax[2]||ax[3]);if(padLook&&mode=='fly'){orbit[0]-=ax[2]*2.5*dt;orbit[1]=clamp(orbit[1]+ax[3]*1.8*dt,-1.2,1.2)}
+  if(mode=='menu'){
+    const l=[...$('places').children],i=l.indexOf(document.activeElement),to=hit(12)?i-2:hit(13)?(i?i+2:1):hit(14)?i-1:hit(15)?i+1:i; // petak dua kolom, yang pertama selebar dua
+    if(i<0){if([0,12,13,14,15].some(hit))l[0].focus()}else if(hit(0))l[i].click();else if(to!=i)l[clamp(to,0,l.length-1)].focus();
+  }else if(mode=='crash'&&hit(0))fly(place);
+  else{if(hit(2))act('KeyG');if(hit(3))act('KeyC')}
+  if(hit(8))act('KeyR');if(hit(9))act('Escape');
+  padOld=now;
+}
+const input=()=>{const c={pitch:key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),roll:key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),yaw:key('KeyQ')-key('KeyE'),thr:key('KeyX')-key('KeyZ'),ab:key('Space'),brake:key('KeyB')};for(const k in c)c[k]=clamp(c[k]+padIn[k],-1,1);return c};
 function sim(t){const c=input();const n=Math.ceil(t/.01);J.gh=groundAt(J.p,J.gh);for(let i=0;i<n;i++){const w=step(J,c,t/n,J.gh);if(w){crash(w);return}}}
 // mutu: nama, skala resolusi, kasar peta, msaa, fxaa, ukuran bayangan (0 = mati)
 const QUAL=[['Tinggi',1,2,4,false,2048],['Sedang',1,2.7,1,true,1024],['Ringan',.8,4,1,true,0],['Kentang',.6,6,1,false,0]];
@@ -341,6 +373,7 @@ function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;G.maxi
 let last=performance.now(),slow=0;setQual(APP?0:1); // versi aplikasi jalan di GPU kencang
 function frame(){
   const now=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+  document.body.classList.toggle('pad',padOn);pad(dt);
   // tilesLoaded sempat true sesaat sesudah pindah tempat, jadi tunggu 20 frame berturut-turut. Paling lama 10 detik, supaya tidak macet kalau internet lambat
   if(mode=='load'){if(G.tilesLoaded)calm++;else{calm=0;$('wait').hidden=false}if(calm>20||now-since>1e4)mode='fly'}
   if(mode!='load')$('wait').hidden=true;
@@ -351,7 +384,7 @@ function frame(){
   pose(now);camera(dt,now);hud();noise();
 }
 spawn(0);
-window.game={get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
+window.game={pad,get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
 (async()=>{
   try{
     const b=Uint8Array.from(atob($('jet').textContent.trim()),c=>c.charCodeAt(0));

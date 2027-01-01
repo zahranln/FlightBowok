@@ -7,6 +7,7 @@ Simulator F-22 di bumi skala 1:1 (CesiumJS + Electron). Bahasa di layar dan kome
 - `src/main.js`: jendela Electron, minta GPU kencang, mode `--uji`.
 - `src/jet.glb`: model jadi. Jangan diedit tangan, hasil `python jet/build_jet.py` (butuh numpy, scipy, pillow).
 - `src/medan/`: bentuk tanah Jawa (33 MB PNG), dibaca lewat `medan://` di `src/main.js`. Hasil `node unduh-medan.js`. Tingkatnya harus sama dengan `up()` di `game.html`.
+- `src/foto/`: foto satelit Jawa 10 m, tingkat 10-14 (143 MB), dibaca lewat `medan://pc/foto/`. Hasil `python foto-jawa.py`.
 - `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `Raptor.html`.
 
 Jangan baca `Raptor.html`, `build/`, atau file `.glb`: isinya jutaan karakter.

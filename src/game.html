@@ -25,6 +25,7 @@ button:disabled{opacity:.45;cursor:wait}
 #places button:first-child{grid-column:1/-1;background:var(--hot);color:#1a0b02}#places button:first-child span{color:#3b1a05}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-weight:600;color:var(--hud)}dd{margin:0}
 #msg{position:absolute;left:50%;top:78%;transform:translateX(-50%);text-align:center;font-size:20px;font-weight:600;text-shadow:0 1px 6px #000;pointer-events:none;width:min(90vw,640px)}
+#wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;background:#0b1216;font-size:24px;font-weight:600;text-align:center}#wait small{font-size:16px;font-weight:400;color:#b9c6cc}
 #crash{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#4a1206cc;text-align:center}
 [hidden]{display:none!important}
 </style>
@@ -33,7 +34,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{font-wei
 <div id="globe"></div>
 <canvas id="hud"></canvas>
 <div id="msg" role="status"></div>
-<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Medan: Terrain Tiles (AWS, Mapzen). F-22: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
+<div id="wait" role="status" hidden><span id="where"></span><small>Esc: kembali ke menu</small></div>
+<div id="credit"><span>Citra: Esri, Maxar, Earthstar Geographics. Sentinel-2: ESA WorldCover 2021, Copernicus. Medan: Terrain Tiles (AWS, Mapzen). F-22: <a href="https://sketchfab.com/3d-models/free-fighter-jet-collection-low-poly-cb5966c988d9403895be89b364c2252f" target="_blank" rel="noopener">bohmerang</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, dicat ulang.</span><div id="cz"></div></div>
 <section id="menu">
   <h1>Raptor 1:1</h1>
   <p id="load">Menyiapkan bumi dan pesawat...</p>
@@ -131,9 +133,18 @@ async function heights(x,y,z){
 const terrain=new C.CustomHeightmapTerrainProvider({width:N,height:N,tilingScheme:scheme,callback:heights,credit:'Medan: Terrain Tiles, AWS Open Data / Mapzen'});
 terrain.getTileDataAvailable=(x,y,z)=>z<=15;
 
-const W=new C.CesiumWidget('globe',{baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({
+const citra=new C.UrlTemplateImageryProvider({
   url:'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',maximumLevel:18,
-  credit:'Citra: Esri, Maxar, Earthstar Geographics'})),terrainProvider:terrain,creditContainer:'cz',msaaSamples:1,shouldAnimate:false});
+  credit:'Citra: Esri, Maxar, Earthstar Geographics'});
+// Jawa tingkat 10-14 (10 m per piksel) ikut disimpan di aplikasi, jadi tanah langsung berwarna. Yang lebih tajam tetap dari Esri.
+const esri=citra.requestImage.bind(citra),JAWA=[810,528,838,537]; // kotak ubin tingkat 10, sama dengan foto-jawa.py
+if(APP)citra.requestImage=(x,y,z,q)=>{
+  const s=z-10,a=x>>s,b=y>>s;
+  if(s<0||s>4||a<JAWA[0]||b<JAWA[1]||a>JAWA[2]||b>JAWA[3])return esri(x,y,z,q);
+  return fetch(`medan://pc/foto/${z}/${x}/${y}`).then(async r=>{if(r.status!=200)throw 0;return createImageBitmap(await r.blob(),{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})})
+    .catch(()=>esri(x,y,z,new C.Request())); // laut lepas tidak disimpan
+};
+const W=new C.CesiumWidget('globe',{baseLayer:new C.ImageryLayer(citra),terrainProvider:terrain,creditContainer:'cz',msaaSamples:1,shouldAnimate:false});
 const S=W.scene,G=S.globe,cam=S.camera;
 S.screenSpaceCameraController.enableInputs=false;G.depthTestAgainstTerrain=true;cam.frustum.near=.5;
 S.shadowMap.maximumDistance=120;S.shadowMap.darkness=.45;G.shadows=C.ShadowMode.RECEIVE_ONLY;
@@ -143,6 +154,7 @@ const PLACES=[
  ['Lepas landas dari Halim','Mulai di ujung landasan 06',0,0,0,0],
  ['Pendekatan Halim','10 km dari landasan, roda turun',0,0,0,0],
  ['Monas','Jakarta dari 700 m',106.8272,-6.215,700,0],
+ ['Stasiun Jogja','Stasiun Tugu, Merapi di depan',110.3520,-7.8236,800,18],
  ['Bromo','Kaldera dan Semeru',112.955,-7.86,3300,180],
  ['Rinjani','Danau Segara Anak',116.36,-8.33,3700,150],
  ['Danau Toba','Pulau Samosir',98.72,2.42,2200,60],
@@ -150,7 +162,7 @@ const PLACES=[
  ['Grand Canyon','Terbang di dalam ngarai',-112.20,36.20,2000,120],
 ];
 const HG=2.04; // HG: tinggi titik berat dari tanah saat roda turun
-let J=null,place=0,mode='menu',view=0,model=null,muted=false;
+let J=null,place=0,since=0,calm=0,mode='menu',view=0,model=null,muted=false;
 function spawn(i){
   place=i;let[, ,lon,lat,h,hd]=PLACES[i],v=230,gear=0,thr=.45;hd*=rad;
   if(i==0){lon=RA[0]+(RB[0]-RA[0])*.02;lat=RA[1]+(RB[1]-RA[1])*.02;h=RH+HG;hd=RHDG;v=0;gear=1;thr=0}
@@ -310,7 +322,8 @@ function sound(){
 function noise(){if(!au)return;const j=J,t=au.c.currentTime;au.v.gain.setTargetAtTime(mode=='fly'&&!muted?.12+j.thr*.2+j.ab*.35:0,t,.12);au.f.frequency.setTargetAtTime(250+j.thr*900+j.ab*700+j.V*1.5,t,.1);au.o.frequency.setTargetAtTime(180+j.thr*520,t,.2)}
 
 // ---------- jalan
-function fly(i){spawn(i);mode='fly';view=0;K.clear();$('menu').hidden=true;$('crash').hidden=true;document.activeElement?.blur();sound()}
+// mode 'load': semua diam sampai tanah di layar tajam, lalu frame() mengubahnya jadi 'fly'
+function fly(i){spawn(i);mode='load';since=performance.now();calm=0;$('where').textContent=`Memuat peta: ${PLACES[i][0]}`;view=0;K.clear();$('menu').hidden=true;$('crash').hidden=true;document.activeElement?.blur();sound()}
 function menu(){mode='menu';$('menu').hidden=false;$('crash').hidden=true;$('msg').textContent=''}
 function crash(w){mode='crash';$('why').textContent=w;$('crash').hidden=false;$('msg').textContent='';$('again').focus()}
 $('places').innerHTML=PLACES.map((p,i)=>`<button data-i="${i}" disabled><b>${p[0]}</b><span>${p[1]}</span></button>`).join('');
@@ -337,6 +350,9 @@ function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;G.maxi
 let last=performance.now(),slow=0;setQual(APP?0:1); // versi aplikasi jalan di GPU kencang
 function frame(){
   const now=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+  // tilesLoaded sempat true sesaat sesudah pindah tempat, jadi tunggu 20 frame berturut-turut. Paling lama 10 detik, supaya tidak macet kalau internet lambat
+  if(mode=='load'){if(G.tilesLoaded)calm++;else{calm=0;$('wait').hidden=false}if(calm>20||now-since>1e4)mode='fly'}
+  if(mode!='load')$('wait').hidden=true;
   if(mode=='fly'){sim(dt);
     // laptop ngos-ngosan: turunkan mutu satu tingkat tiap 2 detik lambat, lewati masa muat peta di awal
     if(raw<.5){fps+=(1/Math.max(raw,.001)-fps)*.05;slow=J.t>3&&fps<40?slow+raw:0;if(slow>2&&qual<QUAL.length-1)setQual(qual+1)}

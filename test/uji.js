@@ -49,6 +49,12 @@ tes(O,[5],1);ok('RB ke kanan',nx('f',ar.e)>.02,'');tes(O,[7],.5);ok('RT tambah g
 G.J.gear=0;tekan(2);ok('X roda',G.J.gear==1,'');const v0=G.view;tekan(3);ok('Y kamera',G.view==(v0+1)%3,'');G.view=0;
 tekan(9);ok('Menu ke menu',G.mode=='menu','');document.activeElement.blur();tekan(0);ok('A pertama memilih, belum mulai',G.mode=='menu'&&document.activeElement.dataset.i==0,'');
 tekan(13);tekan(13);ok('D-pad memindah pilihan',document.activeElement.dataset.i==3,document.activeElement.dataset.i);tekan(12);tekan(0);ok('A memulai tempat terpilih',G.mode=='load',G.mode);
+// lihat sekeliling: kamera diam di tempat terakhir, kembali lurus cuma kalau stik kanan ditekan atau P
+while(G.mode=='load')await new Promise(r=>setTimeout(r,100));const tidur=ms=>new Promise(r=>setTimeout(r,ms));
+for(const[n,v,balik]of[['tekan stik kanan',0,()=>tekan(11)],['P di kokpit',1,()=>dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP'}))]]){G.view=v;
+ atur([0,0,1,.6]);for(let i=0;i<60;i++)G.pad(.01);atur(O);G.pad(.01);const a=[...G.orbit];await tidur(1200);ok('kamera tidak balik sendiri, tampilan '+v,a[0]<-1&&Math.hypot(a[0]-G.orbit[0],a[1]-G.orbit[1])<1e-6,G.orbit.map(x=>x.toFixed(2)));
+ balik();for(const t=Date.now();Math.hypot(...G.orbit)&&Date.now()-t<3e4;)await tidur(50);ok(n+': kamera lurus lagi',!Math.hypot(...G.orbit),G.orbit)}
+G.view=0;atur([0,0,1,0],11);G.pad(.1);ok('stik tergeser waktu ditekan diabaikan',G.orbit[0]==0,'');atur(O);G.pad(.01);
 // bantuan: jet berhenti, isinya ada, dan stik ke atas tidak membukanya
 while(G.mode=='load')await new Promise(r=>setTimeout(r,100));atur([0,-1,0,0]);G.pad(.01);atur(O);G.pad(.01);ok('stik atas tidak membuka bantuan',G.mode=='fly',G.mode);
 atur(O,13);G.pad(.01);atur(O);G.pad(.01);ok('D-pad bawah: malam',G.malam,'');tekan(13);ok('D-pad bawah lagi: siang',!G.malam,'');
@@ -113,7 +119,7 @@ dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));frame();ok('menu: ko
 // sayap F-14
 await G.pick('F-14');G.spawn(2);const s0=G.J.sweep,wl=G.model.getNode('wingL'),wr=G.model.getNode('wingR');run(60,{ab:1},gr);ok('F-14 kencang: sayap melipat sendiri',s0<.3&&G.J.sweep>.95,s0.toFixed(2)+' -> '+G.J.sweep.toFixed(2));
 await new Promise(r=>setTimeout(r,300));ok('sayap F-14 di layar: dua-duanya ke belakang',wl.matrix[2]<-.7&&wr.matrix[2]>.7,wl.matrix[2].toFixed(2)+' '+wr.matrix[2].toFixed(2));
-G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(11);run(6,{},gr);ok('tekan stik kanan: sayap dilipat',G.J.wing==1&&G.J.sweep>.99,'');G.K.clear();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));run(6,{},gr);ok('F: sayap dibuka',G.J.wing==2&&G.J.sweep<.01,'');
+G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(15);run(6,{},gr);ok('D-pad kanan: sayap dilipat',G.J.wing==1&&G.J.sweep>.99,'');G.K.clear();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF'}));run(6,{},gr);ok('F: sayap dibuka',G.J.wing==2&&G.J.sweep<.01,'');
 await G.pick(Object.keys(G.JETS).at(-1));G.fly(0);navigator.getGamepads=()=>[null,gp];tekan(9);tekan(5);await new Promise(r=>setTimeout(r,500));ok('RB di menu ganti pesawat',G.jet==G.JETS['F-22'],'');navigator.getGamepads=asli;
 for(const k in G.JETS){await G.pick(k);ok('kredit '+k,document.getElementById('oleh').textContent==(G.JETS[k].oleh?.[0]??'bohmerang')&&document.getElementById('lisensi').href.startsWith('https://'),document.getElementById('lisensi').textContent)}
 // koordinat dari Google Maps

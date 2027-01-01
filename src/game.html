@@ -205,7 +205,7 @@ function step(j,c,dt,ground){
   if(j.ground){
     let pit=Math.asin(clamp(dot(j.f,U),-1,1));
     pit=clamp(pit+(j.q-.09*(1-clamp((c.pitch>0?V:0)/62,0,1)))*dt,0,12*rad);
-    hf=norm(rot(hf,U,(c.yaw+c.roll*.6)*clamp(V/6,0,1)*.55/(1+V/14)*dt));
+    hf=norm(rot(hf,U,(c.yaw-c.roll*.6)*clamp(V/6,0,1)*.55/(1+V/14)*dt));
     let v=add(j.v,U,-Math.min(0,dot(j.v,U)));
     const l2=cross(U,hf);v=add(v,l2,-dot(v,l2)*Math.min(1,dt*8));
     const s=len(v),dec=(.25+c.brake*6.5)*dt+(j.thr<.02&&s<1?.1:0);v=s>dec?mul(v,1-dec/s):[0,0,0];

@@ -13,6 +13,8 @@ G.spawn(2);G.J.thr=0;w=run(60,{pitch:1},()=>-9e3);ok('stall tetap waras',isFinit
 G.spawn(2);w=run(1.7,{roll:1},gr);const L=G.J;ok('D = sayap kanan turun',true,JSON.stringify(L.u.map(x=>+x.toFixed(2))));
 const e=G.enu(106.8272,-6.215).e;G.spawn(2);run(.3,{roll:1},gr);ok('D miring ke timur (kanan)',G.J.u.reduce((s,v,i)=>s+v*e[i],0)>.1,G.J.u.reduce((s,v,i)=>s+v*e[i],0).toFixed(2));
 G.spawn(2);run(1,{yaw:-1},gr);ok('E ke kanan',G.J.f.reduce((s,v,i)=>s+v*e[i],0)>.02,'');G.spawn(2);run(.5,{pitch:1},gr);ok('S naik',G.J.f.reduce((s,v,i)=>s+v*G.enu(106.8272,-6.215).u[i],0)>.05,'');
+// setir di landasan: D dan E harus ke kanan
+for(const[n,c]of[['D',{roll:1}],['E',{yaw:-1}]]){G.spawn(0);run(60,{thr:1},gr,j=>j.V>10);const f0=G.J.f,U=G.enu(...G.RA).u;run(1,c,gr);const f=G.J.f,x=U[0]*(f[1]*f0[2]-f[2]*f0[1])+U[1]*(f[2]*f0[0]-f[0]*f0[2])+U[2]*(f[0]*f0[1]-f[1]*f0[0]);ok(n+' di landasan ke kanan',G.J.ground&&x>.05,x.toFixed(2))}
 // pendaratan otomatis sederhana
 G.spawn(1);let U=G.enu(...G.RA).u;w=run(240,j=>{const P=G.geo(j.p),q=G.runway(P.longitude*57.29578,P.latitude*57.29578),pit=Math.asin(j.f.reduce((s,v,i)=>s+v*U[i],0));
  if(j.ground)return{brake:1,thr:-1};const want=26+2+Math.max(0,(250-q.s))*.055,tv=j.agl<14?1.4:4.4+(j.h-want)*.12,e2=(j.sink-tv)*.05;return{pitch:Math.max(-1,Math.min(1,e2*1.2)),thr:Math.max(-1,Math.min(1,(76-j.V)*.3))}},gr,j=>j.ground&&j.V<.5);

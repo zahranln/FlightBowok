@@ -1,20 +1,22 @@
-# Model unduhan Sketchfab -> src/mig29.glb dst. Tekstur aslinya dipakai, cuma dikecilkan. File sumber tidak ikut di repo, taruh sendiri di jet/
+# Model unduhan Sketchfab -> src/mig29.glb dst. Tekstur aslinya dipakai dan dipertajam; yang tidak punya peta timbul dibuatkan dari gambarnya. File sumber tidak ikut di repo, taruh sendiri di jet/
 # pakai: python jet/build_unduhan.py [nama...]
 import os,sys,json,struct,io,glob,numpy as np
-from PIL import Image
+from PIL import Image,ImageDraw,ImageFilter
+from scipy.ndimage import gaussian_filter as blur
 from build_lain import pieces,flame,MATS
 from sirip import potong
+from cat import jpg,timbul
 HERE=os.path.dirname(os.path.abspath(__file__));BOH=lambda p:np.stack([-p[...,2],p[...,1],p[...,0]],-1)*18.92/189.95 # skala sama dengan koleksi bohmerang
 near=lambda c,x0,x1,z0,z1:x0<abs(c[0])<x1 and z0<c[2]<z1
 def roda_f15(a,b):c=(a+b)/2;return a[1]<1.72 and (near(c,.68,1.6,-.8,.55) and b[1]<1.83 or near(c,-1,.3,4.2,7.25) and b[1]<2.37)
 def roda_sr71(a,b):c=(a+b)/2;return max(b-a)<2.2 and (a[1]<-.9 and near(c,1.9,2.8,-7.1,-5.9) or a[1]<-1.45 and near(c,-1,.6,4.7,7.9))
 # file: nama berkas, xf: sumbu asli -> x kiri, y atas, z depan (meter). up, down: node roda. roda: pemilih potongan roda kalau nodenya campur
-# ekor: kotak pembatas sirip kiri yang bergerak (sebelum digeser), eng: x, y, z ujung nosel dan jari-jari, kecil: tekstur paling besar (piksel)
+# ekor: kotak pembatas sirip kiri yang bergerak (sebelum digeser), eng: x, y, z ujung nosel dan jari-jari, kulit: awalan nama material badan yang dibuatkan peta timbul
 JETS={
- 'mig29':dict(file='mig-29_*',xf=BOH,up=(14,),down=(16,18),ekor=((1.7,-.45,-5.5),(4.1,.3,-1.9)),eng=(.91,-.3,-3.83,.4),hapus=(),kecil=4096),
- 'su57':dict(file='sukhoi_su-57*',xf=BOH,up=(14,),down=(16,18),ekor=((2.0,-.4,-7.95),(5.2,.35,-4.2)),eng=(1.47,-.08,-7.35,.39),hapus=(),kecil=4096),
- 'f15':dict(file='mcdonnell*f-15*',xf=lambda p:np.stack([-p[...,0],p[...,1]-2.4,-p[...,2]],-1),roda=lambda a,b:roda_f15(a+[0,2.4,0],b+[0,2.4,0]),utuh=(28,29,37,71),ekor=((1.68,-.4,-7.6),(4.4,-.1,-4.1)),eng=(.685,-.09,-6.12,.33),hapus=(),kecil=2048),
- 'sr71':dict(file='lockheed_sr-71*',xf=lambda p:np.stack([p[...,2],p[...,1],-p[...,0]],-1),roda=roda_sr71,utuh=(),ekor=((5,-.9,-14.7),(8.5,-.5,-12.6)),eng=(4.2,-.33,-14.06,.7),hapus=(34,),kecil=2048), # 34: parasut rem
+ 'mig29':dict(file='mig-29_*',xf=BOH,up=(14,),down=(16,18),ekor=((1.7,-.45,-5.5),(4.1,.3,-1.9)),eng=(.91,-.3,-3.83,.4),hapus=()),
+ 'su57':dict(file='sukhoi_su-57*',xf=BOH,up=(14,),down=(16,18),ekor=((2.0,-.4,-7.95),(5.2,.35,-4.2)),eng=(1.47,-.08,-7.35,.39),hapus=()),
+ 'f15':dict(file='mcdonnell*f-15*',xf=lambda p:np.stack([-p[...,0],p[...,1]-2.4,-p[...,2]],-1),roda=lambda a,b:roda_f15(a+[0,2.4,0],b+[0,2.4,0]),utuh=(28,29,37,71),ekor=((1.68,-.4,-7.6),(4.4,-.1,-4.1)),eng=(.685,-.09,-6.12,.33),hapus=(),kulit='body'),
+ 'sr71':dict(file='lockheed_sr-71*',xf=lambda p:np.stack([p[...,2],p[...,1],-p[...,0]],-1),roda=roda_sr71,utuh=(),ekor=((5,-.9,-14.7),(8.5,-.5,-12.6)),eng=(4.2,-.33,-14.06,.7),hapus=(34,),kulit='DefaultWhite_texture'), # 34: parasut rem
 }
 def load(name,file,xf,hapus,**_): # node -> (titik, arah, uv, material)
     f=glob.glob(os.path.join(os.environ.get('SUMBER',HERE),file+'.glb'));assert len(f)==1,f'{name}: butuh tepat satu berkas {file}.glb di jet/, ada {len(f)}'
@@ -33,6 +35,14 @@ def load(name,file,xf,hapus,**_): # node -> (titik, arah, uv, material)
         for c in x.get('children',[]):go(c,m)
     for r in g['scenes'][0]['nodes']:go(r,np.eye(4))
     return g,B,out
+def panel_sr71(I): # catnya polos 2048: diperbesar, lalu diberi garis panel bersusun bata. Baris atas dan lingkaran roda dibiarkan
+    I=I.resize((4096,4096),Image.LANCZOS);p=Image.new('L',I.size);d=ImageDraw.Draw(p);rng=np.random.default_rng(71);a=np.array(I,float)
+    for j,y in enumerate(range(600,3760,62)):
+        d.line([(0,y),(4096,y)],fill=255,width=2);x=j%2*55
+        while x<4096:
+            d.line([(x,y),(x,y+62)],fill=255,width=2);d.rectangle([x+2,y+2,x+200,y+60],fill=int(rng.integers(0,90)));x+=int(rng.integers(95,150))
+    d.ellipse([1860,1420,2360,1900],fill=45);p=np.array(p,float);g=p>200;t=np.where(g,45,p)-45;t[:600]=t[3760:]=0;n=blur(rng.standard_normal((4096,4096)),2);n/=n.std();n[:600]=0
+    a=a*(1+t/45*.10+n*.03)[...,None]*(1-.45*g)[...,None];return Image.fromarray(np.clip(a,0,255).astype('uint8')),g*-1.
 def build(name,**J):
     g,B,src=load(name,**J);P={} # bagian -> material -> potongan
     lo,hi=map(np.array,J['ekor']);hits=dict(stabL=0,stabR=0)
@@ -70,12 +80,22 @@ def build(name,**J):
         node(k,[prim({'POSITION':p-o,'NORMAL':n.round(2),'TEXCOORD_0':uv},m) for m,(p,n,uv) in d.items()],o-[0,0,oz])
     ex,ey,ez,er=J['eng'];fl=[flame(er*.95,er*13,[.25,.35,1,.55],[1,.25,.05,0]),flame(er*.57,er*7.6,[1,.8,.5,.95],[.3,.45,1,0])]
     for k,s in(('flameL',1),('flameR',-1)):node(k,[prim({'POSITION':np.concatenate([f[0] for f in fl]),'COLOR_0':np.concatenate([f[1] for f in fl])},len(mats)-1)],[s*ex,ey,ez-oz+.15])
-    im=[];kokpit={g['textures'][m[k]['index']]['source'] for q in g['materials'] if q['name'].startswith('cock') for m in(q,q['pbrMetallicRoughness']) for k in m if k.endswith('Texture')};data={g['textures'][(m.get(k) or m.get('pbrMetallicRoughness',{}).get(k))['index']]['source'] for m in g['materials'] for k in('normalTexture','metallicRoughnessTexture') if m.get(k) or m.get('pbrMetallicRoughness',{}).get(k)}
+    im=[];tex=lambda m,k:g['textures'][m[k]['index']]['source'];kokpit={tex(m,k) for q in g['materials'] if q['name'].startswith('cock') for m in(q,q['pbrMetallicRoughness']) for k in m if k.endswith('Texture')};data={tex(m,k) for q in g['materials'] for m in(q,q.get('pbrMetallicRoughness',{})) for k in('normalTexture','metallicRoughnessTexture') if k in m}
+    kulit=[m for m in g['materials'] if 'kulit' in J and m['name'].startswith(J['kulit'])];tinggi={tex(m['pbrMetallicRoughness'],'baseColorTexture'):None for m in kulit}
     for i,x in enumerate(g['images']):
         v=g['bufferViews'][x['bufferView']];o=v.get('byteOffset',0);I=Image.open(io.BytesIO(B[o:o+v['byteLength']]));t=I.mode=='RGBA' or 'transparency' in I.info;I=I.convert('RGBA' if t else 'RGB')
-        h=J['kecil']//4 if i in kokpit else J['kecil']//2 if i in data else J['kecil'];I.thumbnail((h,h),Image.LANCZOS);o=io.BytesIO();I.save(o,**(dict(format='PNG') if t else dict(format='JPEG',quality=86)));im.append({'bufferView':view(o.getvalue()),'mimeType':'image/png' if t else 'image/jpeg'})
+        if i in kokpit:I.thumbnail((512,512),Image.LANCZOS) # kokpitnya hampir tidak kelihatan dari luar
+        elif name=='sr71' and i in tinggi:I,tinggi[i]=panel_sr71(I)
+        elif i in tinggi and I.size[0]>=1024:L=np.array(I.convert('L'),float);L-=blur(L,6);tinggi[i]=np.sign(L)*np.clip(np.abs(L)-5,0,25)/25 # garis gelap = celah panel; beda tipis cuma derau cat
+        if i not in data and not t:I=I.filter(ImageFilter.UnsharpMask(1.5,60,2))
+        o=io.BytesIO();I.save(o,**(dict(format='PNG') if t else dict(format='JPEG',quality=90 if i in tinggi or not kulit else 86)));im.append({'bufferView':view(o.getvalue()),'mimeType':'image/png' if t else 'image/jpeg'})
+    for m in kulit:
+        i=tex(m['pbrMetallicRoughness'],'baseColorTexture');h=tinggi[i]
+        if h is None:continue
+        if not isinstance(h,int):im.append({'bufferView':view(jpg(timbul(blur(h*1.8,.8)),85)),'mimeType':'image/jpeg'});g['textures'].append({'source':len(im)-1,'sampler':0});h=tinggi[i]=len(g['textures'])-1
+        m['normalTexture']={'index':h}
     bin.extend(bytes(-len(bin)%4));e=g['asset']['extras']
-    j=json.dumps({'asset':{'version':'2.0','copyright':f"{e['title']}, {e['author']}, {e['license']}, dipisah dan dikecilkan"},'extensionsUsed':sorted({'KHR_materials_unlit',*g.get('extensionsUsed',[])}),'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':ms,'materials':mats,'accessors':AC,'bufferViews':V,'buffers':[{'byteLength':len(bin)}],'images':im,'samplers':g.get('samplers',[{}]),'textures':g['textures']}).encode();j+=b' '*(-len(j)%4)
+    j=json.dumps({'asset':{'version':'2.0','copyright':f"{e['title']}, {e['author']}, {e['license']}, dipisah dan dipertajam"},'extensionsUsed':sorted({'KHR_materials_unlit',*g.get('extensionsUsed',[])}),'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':ms,'materials':mats,'accessors':AC,'bufferViews':V,'buffers':[{'byteLength':len(bin)}],'images':im,'samplers':g.get('samplers',[{}]),'textures':g['textures']}).encode();j+=b' '*(-len(j)%4)
     open(os.path.join(HERE,'..','src',name+'.glb'),'wb').write(struct.pack('<4sII',b'glTF',2,28+len(j)+len(bin))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(bin),b'BIN\0')+bin)
     print(name,f'{len(bin)/1e6:.1f} MB','hg',round(float(-low),2),'oz',round(float(oz),2),'roda depan',round(float(dep),2),{k:sum(len(v[0]) for v in d.values()) for k,d in P.items()})
 if __name__=='__main__':

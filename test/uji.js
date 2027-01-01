@@ -134,4 +134,5 @@ ok('koordinat ngawur ditolak',['','borobudur','95, 10','10, 200','https://maps.a
 dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));const m=G.malam;$('coord').value='-7.5407, 110.4457';$('coord').dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN',bubbles:true}));ok('mengetik koordinat tidak menekan tombol game',G.malam==m&&!G.K.has('KeyN'),'');
 $('find').querySelector('button').click();for(let i=0;G.mode=='menu'&&i<100;i++)await new Promise(r=>setTimeout(r,100));
 const P=G.geo(G.J.p),la=P.latitude*57.29578;ok('terbang ke Merapi lewat koordinat',G.mode!='menu'&&Math.abs(la+7.5767)<.01&&P.height>3200&&P.height<3800,G.mode+' '+la.toFixed(4)+' '+P.height.toFixed(0)+' '+$('found').textContent)}
+ok('tekstur pesawat tajam dari samping',G.model.loader._textureLoaders.length>0&&G.model.loader._textureLoaders.every(x=>x.texture.sampler.maximumAnisotropy==16),'');
 return R})()

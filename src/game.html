@@ -682,7 +682,8 @@ function sim(t){const c=input();const n=Math.ceil(t/.01);J.gh=groundAt(J.p,J.gh)
 const QUAL=[['Tinggi',1,2,4,false,2048],['Sedang',1,2.7,1,true,1024],['Ringan',.8,4,1,true,0],['Kentang',.6,6,1,false,0]];
 let qual,fps=60;
 // tileCacheSize: peta di luar layar tetap disimpan, supaya tidak burik lagi waktu kamera menoleh balik. Tinggi 5000, makin kasar makin sedikit
-function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;G.maximumScreenSpaceError=e;G.tileCacheSize=2e4/e/e;G.material=i<2?grain:undefined;S.msaaSamples=m;S.postProcessStages.fxaa.enabled=f;if(sh){S.shadowMap.size=sh;S.shadowMap.softShadows=i==0}slow=0;fps=60}
+// useBrowserRecommendedResolution: kalau true, layar Windows berskala 125% ke atas digambar kecil lalu dibesarkan (buram). Cuma Tinggi yang memakai semua piksel
+function setQual(i){qual=i;const[,r,e,m,f,sh]=QUAL[i];W.resolutionScale=r;W.useBrowserRecommendedResolution=i>0;G.maximumScreenSpaceError=e;G.tileCacheSize=2e4/e/e;G.material=i<2?grain:undefined;S.msaaSamples=m;S.postProcessStages.fxaa.enabled=f;if(sh){S.shadowMap.size=sh;S.shadowMap.softShadows=i==0}slow=0;fps=60}
 let last=performance.now(),slow=0;setQual(APP?0:1); // versi aplikasi jalan di GPU kencang
 function frame(){
   const now=performance.now(),raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
@@ -707,6 +708,7 @@ function getModel(k){return cache[k]??=(async()=>{
   shine(m);S.primitives.add(m);
   await new Promise((ok,no)=>{m.readyEvent.addEventListener(ok);m.errorEvent.addEventListener(no)});
   m.show=false;
+  for(const{texture:t}of m.loader._textureLoaders)t.sampler=new C.Sampler({wrapS:t.sampler.wrapS,wrapT:t.sampler.wrapT,minificationFilter:t.sampler.minificationFilter,magnificationFilter:t.sampler.magnificationFilter,maximumAnisotropy:16}); // glTF tidak punya pilihan ini, padahal tanpa ini cat buram dilihat dari samping
   if(k=='kokpit')return{m,n:Object.fromEntries(['umum','umumRusia','stikTengah','stikSamping','gas',...Object.values(JETS).map(x=>x.file)].map(q=>[q,m.getNode(q)]))};
   return{m,n:Object.fromEntries(['body','stabL','stabR','wingL','wingR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR',...SIRIP].map(q=>[q,m.getNode(q)]))};
 })()}

@@ -254,8 +254,8 @@ czm_material czm_getMaterial(czm_materialInput m){
   vec3 w=(czm_inverseView*vec4(-m.positionToEyeEC,0.)).xyz;
   vec2 p=vec2(dot(w,timur),dot(w,utara))+geser; // meter; semua ukuran ulangan di bawah harus membagi habis 32
   float a=(texture(bintik,p/4.).r-.5)*(1.-smoothstep(30.,160.,d)),b=(texture(bintik,p.yx/32.).r-.5)*(1.-smoothstep(250.,1400.,d));
-  float k=(a*.65+b*.75)*smoothstep(.2,1.5,m.height); // laut (tinggi 0) tetap polos
-  o.diffuse=k>0.?vec3(.8,.78,.68)*terang:vec3(.03,.04,.02);o.alpha=min(abs(k),.5);
+  float k=(a*.38+b*.3)*smoothstep(.2,1.5,m.height); // laut (tinggi 0) tetap polos
+  o.diffuse=k>0.?vec3(.5,.49,.43)*terang:vec3(.03,.04,.02);o.alpha=min(abs(k),.5);
   return o;
 }`}});
   m.uniforms.bintik=t;return m;

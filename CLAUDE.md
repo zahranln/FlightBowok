@@ -28,7 +28,7 @@ Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakt
 - Ganti versi Cesium: ubah di `package.json` dan tiga alamat CDN di `src/game.html`.
 - Bintik tanah dekat (`grain` di `game.html`) cuma nyala di mutu Tinggi dan Sedang. Ukuran ulangannya harus membagi habis 32 m, kalau tidak polanya loncat waktu terbang. Kalau `G.material` diganti saat bayangan tetap menyala, isi `S.shadowMap.dirty=true` sesudah `pose()`, kalau tidak sebagian petak tanah bolong.
 - Kecepatan dan panjat tiap jet datang dari `asli` di `JETS`, yang juga tampil di tabel bantuan. `setel()` menghitung ulang `dry`, `ab`, `wv`, `kd`, `kt` dari situ, jadi ubah `asli`, bukan angka itu. `hambat()` dan `dorong()` dipakai `step()` dan `setel()`.
-- Manuver ekstrem (tahan T, `c.man` di `step()`): `am` di `JETS` = batas dongakan, `tv` = nosel membelok. Cuma aktif kalau kecepatannya tidak akan membuat G jauh melewati `gm`.
+- Manuver ekstrem (tahan T atau LT+RT, `c.man` di `step()`): hidung mendongak sendiri sampai `am` di `JETS` dan jet mengerem sampai 9 G, dari kecepatan berapa pun. `tv` = nosel membelok. Daya angkat dan hambatan dibatasi supaya G tidak jauh melewati `gm`.
 - Siang dan malam ikut jam sungguhan di bujur pesawat (`gelap()`), kecuali `pilihan` diisi tombol N. Uji memalsukan `Date.now`.
 - Kolom koordinat di menu (`goTo()`) mengisi `PLACES[FREE]`, petak terakhir yang tidak punya tombol. Tombol game diabaikan selama mengetik di `#coord`.
 - Malam (`setMalam()`): `G.enableLighting` harus nyala, kalau tidak langit dan kabut tetap terang. Lampu kota (`lamps()`) digambar sendiri di kanvas, kepadatannya dari NASA tingkat 8.

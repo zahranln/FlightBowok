@@ -7,6 +7,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Peta.h"
@@ -35,6 +36,15 @@ void AJetPawn::BeginPlay()
 	Mulai(false);
 	bUji = FParse::Param(FCommandLine::Get(), TEXT("uji"));
 	bRinci = FParse::Param(FCommandLine::Get(), TEXT("rinci"));
+	if (!bUji) GConfig->GetBool(TEXT("Arcade"), TEXT("TanpaBatas"), bTanpaBatas, GGameUserSettingsIni);
+	if (FParse::Param(FCommandLine::Get(), TEXT("tanpabatas"))) bTanpaBatas = true;
+	BatasFps();
+}
+
+// 60 fps supaya laptop tidak panas dan kipasnya pelan. -tanpabatas di baris perintah: untuk mengukur fps tertinggi
+void AJetPawn::BatasFps()
+{
+	GEngine->SetMaxFPS(bTanpaBatas ? 0 : 60);
 }
 
 FString AJetPawn::NamaJet() const { return UTF8_TO_TCHAR(Fisika::Semua[Nomor].Nama); }
@@ -163,6 +173,14 @@ Fisika::Kendali AJetPawn::Tombol(APlayerController* PC, float Dt)
 	if (Baru(EKeys::F, EKeys::Gamepad_DPad_Right) && Fisika::Semua[Nomor].lipat > 0) J.wing = (J.wing + 1) % 3;
 	if (Baru(EKeys::C, EKeys::Gamepad_FaceButton_Top)) Pandangan = (Pandangan + 1) % 3;
 	if (Baru(EKeys::H, EKeys::Gamepad_DPad_Up)) bBantuan = !bBantuan;
+	if (PC->WasInputKeyJustPressed(EKeys::P))
+	{
+		bTanpaBatas = !bTanpaBatas;
+		GConfig->SetBool(TEXT("Arcade"), TEXT("TanpaBatas"), bTanpaBatas, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+		BatasFps();
+		GEngine->AddOnScreenDebugMessage(1, 3, FColor::White, bTanpaBatas ? TEXT("fps tanpa batas") : TEXT("fps dibatasi 60"));
+	}
 	if (Baru(EKeys::R, EKeys::Gamepad_Special_Left)) Mulai(false);
 	if (Baru(EKeys::L, EKeys::Gamepad_DPad_Down)) Mulai(true);
 	if (Baru(EKeys::Escape, EKeys::Gamepad_Special_Right)) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);

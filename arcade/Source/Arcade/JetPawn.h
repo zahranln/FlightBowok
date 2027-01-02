@@ -22,6 +22,7 @@ public:
 	Fisika::Jet J;
 	FString Kabar; // pesan besar di layar, misalnya waktu jatuh
 	bool bBantuan = true;
+	bool bTanpaBatas = false; // fps tidak dibatasi (tombol P), diingat di GameUserSettings.ini
 
 private:
 	void Pilih(int32 N);
@@ -30,6 +31,7 @@ private:
 	void Gerakkan();
 	void Kamera(float Dt);
 	void Uji(float Dt);
+	void BatasFps();
 
 	UPROPERTY() class USceneComponent* Akar;
 	UPROPERTY() class UCameraComponent* Mata;

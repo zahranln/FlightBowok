@@ -24,8 +24,8 @@ public:
 	bool bBantuan = true;
 	bool bTanpaBatas = false; // setelan di menu: fps tidak dibatasi, diingat di GameUserSettings.ini
 	bool bMenu = false; // menu Esc terbuka, permainan berhenti
-	int32 Pilihan = 0; // baris menu yang dipilih: 0 lanjut, 1 batas fps, 2 keluar
-	static FBox2D KotakMenu(int32 Baris, float W, float H) { const float S = H / 1080, Y = H / 2 + (Baris - 1) * 64 * S; return FBox2D(FVector2D(W / 2 - 340 * S, Y - 27 * S), FVector2D(W / 2 + 340 * S, Y + 27 * S)); }
+	int32 Pilihan = 0; // baris menu yang dipilih: 0 lanjut, 1 suasana, 2 batas fps, 3 keluar
+	static FBox2D KotakMenu(int32 Baris, float W, float H) { const float S = H / 1080, Y = H / 2 + (Baris - 1.5f) * 64 * S; return FBox2D(FVector2D(W / 2 - 340 * S, Y - 27 * S), FVector2D(W / 2 + 340 * S, Y + 27 * S)); }
 
 private:
 	void Pilih(int32 N);

@@ -4,6 +4,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Dunia.h"
 #include "Glb.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -55,8 +56,8 @@ void AJetPawn::Menu(APlayerController* PC)
 	const auto Buka = [&](bool b) { bMenu = b; Pilihan = 0; PC->bShowMouseCursor = b; };
 	if (Baru(EKeys::Escape, EKeys::Gamepad_Special_Right)) { Buka(!bMenu); return; }
 	if (!bMenu) return;
-	if (Baru(EKeys::Up, EKeys::Gamepad_DPad_Up)) Pilihan = (Pilihan + 2) % 3;
-	if (Baru(EKeys::Down, EKeys::Gamepad_DPad_Down)) Pilihan = (Pilihan + 1) % 3;
+	if (Baru(EKeys::Up, EKeys::Gamepad_DPad_Up)) Pilihan = (Pilihan + 3) % 4;
+	if (Baru(EKeys::Down, EKeys::Gamepad_DPad_Down)) Pilihan = (Pilihan + 1) % 4;
 	bool bJalan = Baru(EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom);
 	FVector2D T;
 	int32 W = 0, H = 0;
@@ -64,12 +65,21 @@ void AJetPawn::Menu(APlayerController* PC)
 	if (PC->GetMousePosition(T.X, T.Y))
 	{
 		const bool bKlik = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
-		for (int32 I = 0; I < 3; I++) if ((bKlik || T != Tikus) && KotakMenu(I, W, H).IsInside(T)) { Pilihan = I; bJalan |= bKlik; }
+		for (int32 I = 0; I < 4; I++) if ((bKlik || T != Tikus) && KotakMenu(I, W, H).IsInside(T)) { Pilihan = I; bJalan |= bKlik; }
 		Tikus = T;
 	}
 	if (!bJalan) return;
 	if (Pilihan == 0) Buka(false);
-	else if (Pilihan == 2) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
+	else if (Pilihan == 3) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
+	else if (Pilihan == 1)
+	{
+		ADunia* D = ADunia::Ambil(GetWorld());
+		if (!D) return;
+		D->GantiSuasana(D->Suasana + 1);
+		if (bUji) { UE_LOG(LogUji, Display, TEXT("menu: suasana %s%s"), *D->NamaSuasana(), D->Suasana == 1 ? TEXT("") : TEXT(" GAGAL")); return; }
+		GConfig->SetInt(TEXT("Arcade"), TEXT("Suasana"), D->Suasana, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
 	else
 	{
 		bTanpaBatas = !bTanpaBatas;
@@ -140,7 +150,7 @@ void AJetPawn::Pilih(int32 N)
 			S->SetRelativeLocation(FVector(-.3f * L, 0, 0));
 			S->SetCastShadows(false);
 			S->IntensityUnits = ELightUnits::Candelas;
-			S->AttenuationRadius = 1500;
+			S->AttenuationRadius = 2200;
 			S->SpecularScale = .3f;
 			S->LightColor = FColor(255, 150, 80);
 			S->RegisterComponent();
@@ -295,8 +305,8 @@ void AJetPawn::Uji(float Dt)
 	Lama += Dt;
 	if (Adegan == UE_ARRAY_COUNT(Semua) - 1)
 	{
-		// buka menu, lalu batas fps dilepas dan dipasang lagi lewat tombol sungguhan; hasilnya di log
-		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.3f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Enter}};
+		// buka menu, ganti suasana, lalu batas fps dilepas dan dipasang lagi lewat tombol sungguhan; hasilnya di log
+		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.3f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Down}, {2.2f, EKeys::Enter}, {2.5f, EKeys::Enter}};
 		for (const auto& K : Tekan) if (Lama - Dt <= K.T && Lama > K.T) for (const EInputEvent E : {IE_Pressed, IE_Released}) CastChecked<APlayerController>(GetController())->InputKey(K.Key, E, 1, false);
 	}
 	const bool bKamera = Adegan == UE_ARRAY_COUNT(Semua) - 2;
@@ -380,7 +390,7 @@ void AJetPawn::Gerakkan()
 		if (USceneComponent** M = Bagian.Find(N)) (*M)->SetRelativeScale3D(FVector(FMath::Max(.05f, Goyang), .7f + .3f * Ab, .7f + .3f * Ab));
 	}
 	for (UMaterialInstanceDynamic* M : Api) { M->SetScalarParameterValue(TEXT("Kuat"), Goyang); M->SetVectorParameterValue(TEXT("Sumbu"), FLinearColor(GetActorForwardVector())); }
-	for (UPointLightComponent* S : Sinar) { S->SetVisibility(Ab > .04f); S->SetIntensity(60 * Goyang); }
+	for (UPointLightComponent* S : Sinar) { S->SetVisibility(Ab > .04f); S->SetIntensity(140 * Goyang); }
 	for (UMaterialInstanceDynamic* M : Panas) M->SetScalarParameterValue(TEXT("Nyala"), Goyang + .04f * (float)J.thr);
 }
 

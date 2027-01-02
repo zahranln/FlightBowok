@@ -1,4 +1,5 @@
 #include "ArcadeHUD.h"
+#include "Dunia.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -28,8 +29,9 @@ void AArcadeHUD::DrawHUD()
 	if (P->bMenu)
 	{
 		DrawRect(FLinearColor(0, 0, 0, .55f), 0, 0, W, H);
-		const TCHAR* Isi[] = {TEXT("Lanjut terbang"), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), TEXT("Keluar dari game")};
-		for (int32 I = 0; I < 3; I++)
+		const ADunia* D = ADunia::Ambil(GetWorld());
+		const FString Isi[] = {TEXT("Lanjut terbang"), TEXT("Suasana:  ") + (D ? D->NamaSuasana() : FString()), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), TEXT("Keluar dari game")};
+		for (int32 I = 0; I < 4; I++)
 		{
 			const FBox2D K = AJetPawn::KotakMenu(I, W, H);
 			const bool b = I == P->Pilihan;

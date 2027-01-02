@@ -25,8 +25,10 @@ public:
 	bool bBantuan = true;
 	bool bTanpaBatas = false; // setelan di menu: fps tidak dibatasi, diingat di GameUserSettings.ini
 	bool bMenu = false; // menu Esc terbuka, permainan berhenti
-	int32 Pilihan = 0; // baris menu yang dipilih: 0 lanjut, 1 batas fps, 2 keluar
-	static FBox2D KotakMenu(int32 Baris, float W, float H) { const float S = H / 1080, Y = H / 2 + (Baris - 1) * 64 * S; return FBox2D(FVector2D(W / 2 - 340 * S, Y - 27 * S), FVector2D(W / 2 + 340 * S, Y + 27 * S)); }
+	int32 Pilihan = 0; // baris menu yang dipilih
+	enum EMenu { Lanjut, MenuFps, MenuJenisSuara, MenuKeras, MenuKeluar, BanyakMenu };
+	int32 JenisSuara = 0, KerasSuara = 100; // setelan di menu: nomor di Bunyi::SemuaGaya, dan persen. Diingat di GameUserSettings.ini
+	static FBox2D KotakMenu(int32 Baris, float W, float H) { const float S = H / 1080, Y = H / 2 + (Baris - (BanyakMenu - 1) * .5f) * 64 * S; return FBox2D(FVector2D(W / 2 - 340 * S, Y - 27 * S), FVector2D(W / 2 + 340 * S, Y + 27 * S)); }
 
 private:
 	void Pilih(int32 N);
@@ -35,18 +37,21 @@ private:
 	void Gerakkan();
 	void Kamera(float Dt);
 	float Goncangan() const { return (float)(J.goyang * std::min(1., J.V / 40)); } // getaran stall, 0 sampai 1
+	void Bunyikan();
 	void Uji(float Dt);
 	void BatasFps();
 	void Menu(class APlayerController* PC);
 
 	UPROPERTY() class USceneComponent* Akar;
 	UPROPERTY() class UCameraComponent* Mata;
+	UPROPERTY() class USuaraJet* Suara;
 	UPROPERTY() TMap<FName, class USceneComponent*> Bagian;
 	UPROPERTY() TArray<class UMaterialInstanceDynamic*> Panas; // bagian nosel yang menyala waktu afterburner
 	UPROPERTY() TArray<class UMaterialInstanceDynamic*> Api;
 	TMap<FName, FTransform> Asal;
 	int32 Nomor = 0, Pandangan = 0;
 	bool bJatuh = false;
+	bool bApi = false, bTanah = false, bRodaGerak = false, bCepat = false, bHancur = false; // keadaan di gambar sebelumnya, supaya bunyi sekali jadi tidak berulang
 	bool bLurus = false; // kamera sedang kembali ke depan
 	double Ringan = 0; // 0 sampai 1: G hilang atau negatif, jet turun duluan dan kameranya tertinggal di atas
 	Fisika::Vek CamF, CamU; // arah kamera, menyusul arah jet pelan-pelan

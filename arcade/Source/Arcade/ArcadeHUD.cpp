@@ -1,4 +1,5 @@
 #include "ArcadeHUD.h"
+#include "Bunyi.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -32,8 +33,8 @@ void AArcadeHUD::DrawHUD()
 	if (P->bMenu)
 	{
 		DrawRect(FLinearColor(0, 0, 0, .55f), 0, 0, W, H);
-		const TCHAR* Isi[] = {TEXT("Lanjut terbang"), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), TEXT("Keluar dari game")};
-		for (int32 I = 0; I < 3; I++)
+		const FString Isi[] = {TEXT("Lanjut terbang"), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), FString(TEXT("Jenis suara:  ")) + UTF8_TO_TCHAR(Bunyi::SemuaGaya[P->JenisSuara].Nama), P->KerasSuara ? FString::Printf(TEXT("Keras suara:  %d%%"), P->KerasSuara) : FString(TEXT("Keras suara:  mati")), TEXT("Keluar dari game")};
+		for (int32 I = 0; I < AJetPawn::BanyakMenu; I++)
 		{
 			const FBox2D K = AJetPawn::KotakMenu(I, W, H);
 			const bool b = I == P->Pilihan;

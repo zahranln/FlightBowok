@@ -1,6 +1,7 @@
-// Dipanggil uji.js. Dengan argumen: uji Halus.h, Rinci.h, dan Peta.h. Tanpa argumen: masukan per baris: J <nomor pesawat> <x y z V gear ground> lalu C <detik> <7 kendali> <roda>. Keluaran: keadaan jet tiap detik
+// Dipanggil uji.js. Dengan argumen: uji Halus.h, Rinci.h, Bunyi.h, dan Peta.h. Tanpa argumen: masukan per baris: J <nomor pesawat> <x y z V gear ground> lalu C <detik> <7 kendali> <roda>. Keluaran: keadaan jet tiap detik
 #include "../Source/Arcade/Peta.h"
 #include "../Source/Arcade/Awan.h"
+#include "../Source/Arcade/Bunyi.h"
 #include "../Source/Arcade/Rinci.h"
 #include <cstdio>
 using namespace Fisika;
@@ -69,6 +70,31 @@ static bool UjiAwan()
 	if (!b) std::printf("pola awan salah: tepi %g, dalam %g, rata %g, sebar %g\n", pinggir, dalam, rata, sebar);
 	return b;
 }
+// Suara: tidak pernah rusak atau pecah, mengikuti keadaan jet, tiap kejadian terdengar, dan bisa bisu
+static bool UjiBunyi()
+{
+	using namespace Bunyi;
+	for (const float laju : {48000.f, 44100.f}) for (int g = 0; g < BanyakGaya; g++)
+	{
+		Mesin m; m.Jenis = g; m.Mau[Keras] = 1; bool rusak = false; std::vector<float> o;
+		// keras rata-rata dalam dB; keadaannya ditunggu mapan dulu kalau lewati
+		const auto dB = [&](double detik, double lewati) {
+			double j = 0; for (const double d : {lewati, detik}) { o.assign((size_t)(d * laju) * 2, 0); m.Isi(o.data(), (int)o.size() / 2, laju); j = 0; for (const float x : o) { j += x * x; if (!(std::abs(x) < 1)) rusak = true; } }
+			return 10 * std::log10(j / std::max<size_t>(1, o.size()) + 1e-12);
+		};
+		const double diam = dB(2, 11); m.Mau[Gas] = 1; const double penuh = dB(2, 2); m.Mau[Api] = 1; const double api = dB(2, 1);
+		m.Mau[Api] = 0; m.Mau[Gas] = 0; m.Mau[Dalam] = 1; const double hidung = dB(2, 3); m.Mau[Dalam] = 0;
+		bool sunyi = false;
+		for (int k = 0; k < BanyakKejadian; k++) { const double a = dB(.25, 3); m.Kejadian[k]++; if (dB(.25, 0) < a + 3) { std::printf("kejadian %d tidak terdengar\n", k); sunyi = true; } }
+		m.Mau[Hidup] = 0; const double mati = dB(1, 11); m.Mau[Hidup] = 1;
+		// semua sekaligus di nilai terbesarnya
+		for (int i = 0; i < BanyakMau; i++) m.Mau[i] = 1;
+		m.Mau[Besar] = .3f; for (auto& k : m.Kejadian) k++;
+		dB(2, 1); m.Mau[Keras] = 0; const double bisu = dB(.5, 1);
+		if (rusak || sunyi || penuh < diam + 8 || api < penuh + 4 || hidung > diam - 1 || mati > -60 || bisu > -80) { std::printf("suara %s salah: diam %g, penuh %g, api %g, hidung %g, mati %g, bisu %g dB%s\n", SemuaGaya[g].Nama, diam, penuh, api, hidung, mati, bisu, rusak ? ", pecah" : ""); return false; }
+	}
+	return true;
+}
 // Landasan rata, laut di tepi peta, dan tanahnya tidak meloncat
 static bool UjiPeta()
 {
@@ -84,7 +110,7 @@ static bool UjiPeta()
 }
 int main(int banyak, char**)
 {
-	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiAwan() && UjiPeta() ? 0 : 1;
+	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiAwan() && UjiBunyi() && UjiPeta() ? 0 : 1;
 	char k; const Pesawat* P = nullptr; Jet j;
 	while (std::scanf(" %c", &k) == 1)
 	{

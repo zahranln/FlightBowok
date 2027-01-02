@@ -1,5 +1,5 @@
-// Dipanggil uji.js. Dengan argumen: uji Halus.h, Rinci.h, dan Peta.h. Tanpa argumen: masukan per baris: J <nomor pesawat> <x y z V gear ground> lalu C <detik> <7 kendali> <roda>. Keluaran: keadaan jet tiap detik
-#include "../Source/Arcade/Peta.h"
+// Dipanggil uji.js. Dengan argumen: uji Halus.h, Rinci.h, Peta.h, dan Dek.h. Tanpa argumen: masukan per baris: J <nomor pesawat> <x y z V gear ground> lalu C <detik> <7 kendali> <roda>. Keluaran: keadaan jet tiap detik
+#include "../Source/Arcade/Dek.h"
 #include "../Source/Arcade/Awan.h"
 #include "../Source/Arcade/Rinci.h"
 #include <cstdio>
@@ -82,9 +82,41 @@ static bool UjiPeta()
 	if (darat / n < .15 || darat / n > .35 || loncat > .2) { std::printf("peta aneh: darat %g, loncat %g\n", darat / n, loncat); return false; }
 	return true;
 }
+// Kapal induk: tiap jet lepas dari katapel tanpa memegang stik dan berhenti di kawat; yang kejauhan terbang lagi; yang kependekan menabrak lambung
+static bool UjiKapal()
+{
+	const auto salah = [](const char* a, const char* b, double x) { std::printf("kapal: %s %s %g\n", a, b, x); return false; };
+	for (double x = -3500; x <= 4000; x += 50) for (double y = -150; y <= 150; y += 50) if (Peta::Tinggi(Dek::X + x, Dek::Y + y) > -20) return salah("lautnya dangkal di", "", x);
+	double d, k; Dek::DiMiring(Dek::TitikMiring(70, 3, 0), d, k); if (std::abs(d - 70) + std::abs(k - 3) > .01) return salah("garis miring", "", d);
+	for (const auto& M : Dek::Kawat) for (const double s : {-1., 1.}) { const Vek q = Dek::TitikMiring(M, s * Dek::LebarKawat, 0); if (!Dek::DiDek(q.x, q.y)) return salah("rumah kawat di luar dek", "", M); }
+	for (const auto& P : Semua)
+	{
+		Jet j; Dek::Alat A; Kendali c; double rendah = 1e9, sumbu = 0;
+		// 0 selesai dengan baik, 1 menabrak kapal, 2 dan seterusnya Tabrak
+		const auto maju = [&](double detik) { for (int i = 0; i < detik * 100; i++) { const Vek l = j.p; if (Dek::Nabrak(j, P)) return 1; const int t = (int)Langkah(j, c, .01, Dek::Permukaan(j.p.x, j.p.y), P); if (t) return t + 1; Dek::Atur(A, j, c, l, .01, P); rendah = std::min(rendah, j.p.z); } return 0; };
+		for (int n = 0; n < 2; n++)
+		{
+			j = Jet(); j.gear = j.gearPos = 1; j.ground = true; Dek::Mulai(A, j, P, n); c = Kendali(); rendah = 1e9;
+			if (maju(4) || Len(j.p - Dek::Tunggu(n, P.hg)) > .05 || A.tahan[n] < 1 || A.tahan[1 - n] > 0) return salah(P.Nama, "tidak diam di katapel", A.tahan[n]);
+			c.ab = 1; c.thr = 1; int t = maju(1.2); if (t || j.V > 1) return salah(P.Nama, "lepas sebelum gas penuh", j.V);
+			while (!t && A.tahap != Dek::Tahap::Bebas) { t = maju(.01); sumbu = std::max(sumbu, std::abs(Cross(Dek::Arah(n), j.p - Dek::Tunggu(n, P.hg)).z)); }
+			const double e = Dek::LajuLuncur(P); if (t || std::abs(j.V - e) > 3 || sumbu > .01) return salah(P.Nama, "laju ujung katapel", j.V);
+			t = maju(8); if (t || j.ground || rendah < 12 || j.v.z < 1) return salah(P.Nama, t ? "jatuh sesudah katapel" : "merosot sesudah katapel sampai", rendah);
+			if (A.tahan[n] > 0 || A.kait[n] > 0) return salah(P.Nama, "katapel tidak kembali", A.kait[n]);
+		}
+		const auto datang = [&](double maju0, double tinggi, double laju, double turun) { A = Dek::Alat(); j = Jet(); c = Kendali(); j.gear = j.gearPos = 1; j.p = Dek::TitikMiring(maju0, 1, Dek::Tinggi + P.hg + tinggi); j.f = {Dek::Miring[2], Dek::Miring[3], 0}; j.v = j.f * laju - Vek{0, 0, turun}; j.thr = .8; };
+		const double V = Dek::LajuLuncur(P) * .95;
+		datang(35, 1, V, 3.5); int t = maju(12); Dek::DiMiring(j.p, d, k);
+		if (t || !j.ground || j.V > .1 || A.tahap != Dek::Tahap::Bebas || d < 130 || d > 195 || std::abs(k) > 6) return salah(P.Nama, t ? "celaka waktu mendarat" : "berhentinya di", t ? t : d);
+		datang(95, .5, V, 2); c.ab = c.thr = 1; t = maju(4); if (t || j.V < V || j.ground) return salah(P.Nama, "seharusnya terbang lagi", j.V);
+		datang(-60, -3, V, 0); if (maju(3) != 1) return salah(P.Nama, "menembus buritan", j.p.x);
+		datang(100, 15, V, 0); j.p = {Dek::X - 120, Dek::Y - 25, Dek::Tinggi + 10}; j.f = {1, 0, 0}; j.v = j.f * V; if (maju(3) != 1) return salah(P.Nama, "menembus menara", j.p.x);
+	}
+	return true;
+}
 int main(int banyak, char**)
 {
-	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiAwan() && UjiPeta() ? 0 : 1;
+	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiAwan() && UjiPeta() && UjiKapal() ? 0 : 1;
 	char k; const Pesawat* P = nullptr; Jet j;
 	while (std::scanf(" %c", &k) == 1)
 	{

@@ -1,7 +1,7 @@
 // Jet yang diterbangkan pemain: fisika dari Fisika.h, model dari Glb.h, kamera dan tombol seperti di mode bumi
 #pragma once
 #include "CoreMinimal.h"
-#include "Fisika.h"
+#include "Dek.h"
 #include "GameFramework/Pawn.h"
 #include "JetPawn.generated.h"
 
@@ -16,20 +16,24 @@ public:
 	virtual void Tick(float Dt) override;
 
 	FString NamaJet() const;
+	int32 NomorJet() const { return Nomor; }
 	FString Kredit() const;
 	FVector KeUnreal(const Fisika::Vek& V) const { return FVector((float)V.x, (float)-V.y, (float)V.z) * 100; }
 
 	Fisika::Jet J;
+	Dek::Alat Alat; // katapel dan kawat di kapal induk
 	FString Kabar; // pesan besar di layar, misalnya waktu jatuh
 	bool bBantuan = true;
 	bool bTanpaBatas = false; // setelan di menu: fps tidak dibatasi, diingat di GameUserSettings.ini
 	bool bMenu = false; // menu Esc terbuka, permainan berhenti
-	int32 Pilihan = 0; // baris menu yang dipilih: 0 lanjut, 1 batas fps, 2 keluar
+	int32 Pilihan = 0; // baris menu yang dipilih: 0 lanjut, 1 mulai di kapal induk, 2 batas fps, 3 keluar
+	static const int32 BarisMenu = 4
 	static FBox2D KotakMenu(int32 Baris, float W, float H) { const float S = H / 1080, Y = H / 2 + (Baris - 1) * 64 * S; return FBox2D(FVector2D(W / 2 - 340 * S, Y - 27 * S), FVector2D(W / 2 + 340 * S, Y + 27 * S)); }
 
 private:
 	void Pilih(int32 N);
-	void Mulai(bool bLandasan);
+	enum { DiUdara, DiLandasan, DiKapal };
+	void Mulai(int32 Tempat);
 	Fisika::Kendali Tombol(class APlayerController* PC, float Dt);
 	void Gerakkan();
 	void Kamera(float Dt);

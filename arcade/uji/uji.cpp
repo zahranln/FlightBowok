@@ -1,9 +1,62 @@
-// Dipanggil uji.js. Masukan per baris: J <nomor pesawat> <x y z V gear ground> lalu C <detik> <7 kendali> <roda>. Keluaran: keadaan jet tiap detik
-#include "../Source/Arcade/Fisika.h"
+// Dipanggil uji.js. Dengan argumen: uji Halus.h, Rinci.h, dan Peta.h. Tanpa argumen: masukan per baris: J <nomor pesawat> <x y z V gear ground> lalu C <detik> <7 kendali> <roda>. Keluaran: keadaan jet tiap detik
+#include "../Source/Arcade/Peta.h"
+#include "../Source/Arcade/Rinci.h"
 #include <cstdio>
 using namespace Fisika;
-int main()
+using Halus::Segitiga;
+
+// Bola kasar harus jadi bulat dan tertutup rapat, kubus tidak boleh berubah
+static bool UjiHalus()
 {
+	const double Pi = 3.14159265358979323846; std::vector<Segitiga> T, K;
+	Rinci::Kisi(T, 8, 16, [&](int i, int j) { const double a = Pi * i / 8, b = 2 * Pi * (j % 16) / 16; return Vek{std::sin(a) * std::cos(b), std::sin(a) * std::sin(b), std::cos(a)}; });
+	double kasar = 0, mulus = 0;
+	const auto cekung = [](const std::vector<Segitiga>& S) { double e = 0; for (const auto& t : S) e = std::max(e, 1 - Len((t[0].p + t[1].p + t[2].p) * (1 / 3.))); return e; };
+	kasar = cekung(T); const auto H = Halus::Haluskan(T); mulus = cekung(H);
+	std::map<std::array<long long, 6>, int> sisi;
+	for (const auto& t : H) for (int k = 0; k < 3; k++)
+	{
+		std::array<long long, 3> q[2]; for (int e = 0; e < 2; e++) { const Vek& p = t[(k + e) % 3].p; q[e] = {{std::llround(p.x * 1e5), std::llround(p.y * 1e5), std::llround(p.z * 1e5)}}; }
+		if (q[1] < q[0]) std::swap(q[0], q[1]);
+		if (q[0] != q[1]) sisi[{{q[0][0], q[0][1], q[0][2], q[1][0], q[1][1], q[1][2]}}]++;
+	}
+	for (const auto& s : sisi) if (s.second != 2) { std::printf("bola bocor\n"); return false; }
+	if (mulus > kasar / 4) { std::printf("bola tidak lebih bulat: %g -> %g\n", kasar, mulus); return false; }
+	for (int s = 0; s < 3; s++) for (const double d : {-1., 1.}) Rinci::Kisi(K, 1, 1, [&](int i, int j) { const double a[3] = {d, i * 2. - 1, j * 2. - 1}; return Vek{a[s], a[(s + 1) % 3], a[(s + 2) % 3]}; });
+	if (Halus::Haluskan(K).size() != 12) { std::printf("kubus berubah\n"); return false; }
+	return true;
+}
+// Nosel baru: di belakang badan, tidak keluar dari jari-jarinya, dan tidak membuang dirinya sendiri
+static bool UjiRinci()
+{
+	for (const auto& N : Rinci::Semua)
+	{
+		const auto H = Rinci::Buat(N.File); int n = 0;
+		for (const auto& B : H.Bagian) for (const auto& t : B) for (const auto& q : t)
+		{
+			n++; const double d = std::hypot(std::abs(q.p.x) - N.x, q.p.y - N.y), batas = std::max(N.rp, std::hypot(N.kotakX, N.kotakY)) + .001;
+			if (!(d <= batas && q.p.z >= N.ujung - .001 && q.p.z < N.pangkal + 1.5)) { std::printf("nosel %s keluar batas\n", N.File); return false; }
+		}
+		if (n < 3000) { std::printf("nosel %s kosong\n", N.File); return false; }
+	}
+	return !Rinci::Cari("f15") && Rinci::Buat("f15").Bagian[0].empty();
+}
+// Landasan rata, laut di tepi peta, dan tanahnya tidak meloncat
+static bool UjiPeta()
+{
+	for (double x = -1600; x <= 1600; x += 50) for (double y = -250; y <= 250; y += 50) if (std::abs(Peta::Tinggi(x, y) - Peta::LandasanTinggi) > 1e-9) { std::printf("landasan tidak rata\n"); return false; }
+	double darat = 0, loncat = 0; int n = 0;
+	for (double x = -24000; x <= 24000; x += 200) for (double y = -24000; y <= 24000; y += 200)
+	{
+		const double h = Peta::Tinggi(x, y); n++; darat += h > 0; loncat = std::max(loncat, std::abs(Peta::Tinggi(x + .01, y) - h));
+		if (std::max(std::abs(x), std::abs(y)) > 23900 && h > 0) { std::printf("pulau terpotong tepi peta\n"); return false; }
+	}
+	if (darat / n < .15 || darat / n > .35 || loncat > .2) { std::printf("peta aneh: darat %g, loncat %g\n", darat / n, loncat); return false; }
+	return true;
+}
+int main(int banyak, char**)
+{
+	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiPeta() ? 0 : 1;
 	char k; const Pesawat* P = nullptr; Jet j;
 	while (std::scanf(" %c", &k) == 1)
 	{

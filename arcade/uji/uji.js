@@ -1,4 +1,4 @@
-// node arcade/uji/uji.js: terbangkan skenario yang sama di JavaScript (src/game.html) dan C++ (Fisika.h), hasilnya harus sama. Butuh g++
+// node arcade/uji/uji.js: terbangkan skenario yang sama di JavaScript (src/game.html) dan C++ (Fisika.h), hasilnya harus sama. Lalu cek Halus.h, Rinci.h, dan Peta.h. Butuh g++
 const fs=require('fs'),path=require('path'),os=require('os'),{execFileSync:run}=require('child_process'),{game,isi,F}=require('../data.js');
 const gagal=[];if(fs.readFileSync(F,'utf8').replace(/\r/g,'')!=isi)gagal.push('Data.inl basi, jalankan node arcade/data.js');
 const KODE=[undefined,'Rodanya','Menyentuh','Turun','Sayap','Hidung'];
@@ -15,7 +15,8 @@ Object.entries(game.JETS).forEach(([k,jet],n)=>{for(const s in S){const[a,...c]=
   for(const[d,pitch,roll,yaw,thr,ab,brake,man,roda]of c){j.gear=roda;let w;for(let i=0;i<d*100&&!w;i++)w=game.step(j,{pitch,roll,yaw,thr,ab,brake,man},.01,0,jet);
     masuk.push('C '+[d,pitch,roll,yaw,thr,ab,brake,man,roda].join(' '));label.push(`${k} ${s} ${d} dtk`);harap.push([w?KODE.findIndex(x=>x&&w.startsWith(x)):0,...j.p,...j.v,...j.f,j.g,j.a,j.ab,j.sweep,+j.ground])}}});
 const exe=path.join(os.tmpdir(),'uji-arcade-'+process.pid);run('g++',['-std=c++14','-Wall','-Wextra','-Werror','-O1','-ffp-contract=off',path.join(__dirname,'uji.cpp'),'-o',exe],{stdio:'inherit'});
+try{run(exe,['bentuk'],{encoding:'utf8'})}catch(e){gagal.push('bentuk: '+(e.stdout||e.message).trim())}
 const dapat=run(exe,{input:masuk.join('\n'),encoding:'utf8'}).trim().split('\n').map(l=>l.split(' ').map(Number));fs.rmSync(exe);
 harap.forEach((h,i)=>{const b=h.findIndex((x,k)=>!(Math.abs(x-dapat[i]?.[k])<=1e-4*Math.max(1,Math.abs(x))));if(b>=0)gagal.push(`${label[i]}: kolom ${b}, JS ${h[b]}, C++ ${dapat[i]?.[b]}`)});
 const jenis=new Set(harap.map(h=>h[0]));
-console.log(gagal.length?'GAGAL\n'+gagal.join('\n'):`ok, ${harap.length} keadaan sama di JavaScript dan C++ (${Object.keys(game.JETS).length} pesawat, jenis tabrakan ${[...jenis].join()})`);process.exit(gagal.length?1:0);
+console.log(gagal.length?'GAGAL\n'+gagal.join('\n'):`ok, ${harap.length} keadaan sama di JavaScript dan C++ (${Object.keys(game.JETS).length} pesawat, jenis tabrakan ${[...jenis].join()}), penghalus, nosel, dan peta benar`);process.exit(gagal.length?1:0);

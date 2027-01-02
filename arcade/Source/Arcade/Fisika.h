@@ -25,7 +25,7 @@ struct Pesawat
 {
 	const char* Nama;
 	const char* File;
-	double hg, A, m, dry, ab, puncak, naik, kd, kt, cd, wv, gm, rr, am, tv, lipat;
+	double hg, A, m, dry, ab, puncak, naik, kd, kt, cd, wv, gm, rr, am, tv, lipat, mataDepan, mataAtas, jauh;
 };
 static const Pesawat Semua[] = {
 #include "Data.inl"

@@ -1,0 +1,265 @@
+#include "JetPawn.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Glb.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Peta.h"
+#include "ProceduralMeshComponent.h"
+#include "Rinci.h"
+
+AJetPawn::AJetPawn()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = Akar = CreateDefaultSubobject<USceneComponent>(TEXT("Akar"));
+	Mata = CreateDefaultSubobject<UCameraComponent>(TEXT("Mata"));
+	Mata->SetupAttachment(Akar);
+	Mata->SetUsingAbsoluteLocation(true);
+	Mata->SetUsingAbsoluteRotation(true);
+}
+
+void AJetPawn::BeginPlay()
+{
+	Super::BeginPlay();
+	Pilih(0);
+	Mulai(false);
+}
+
+FString AJetPawn::NamaJet() const { return UTF8_TO_TCHAR(Fisika::Semua[Nomor].Nama); }
+
+// Pembuat model wajib disebut di layar
+FString AJetPawn::Kredit() const
+{
+	const FString N = NamaJet();
+	if (N == TEXT("F-15")) return TEXT("Model F-15: Muhamad Mirza Arrafi, CC BY 4.0, diubah");
+	if (N == TEXT("SR-71")) return TEXT("Model SR-71: helijah, Sketchfab Standard");
+	return FString::Printf(TEXT("Model %s: bohmerang, %s, diubah"), *N, N == TEXT("MiG-29") || N == TEXT("Su-57") ? TEXT("CC BY-NC-SA 4.0") : TEXT("CC BY 4.0"));
+}
+
+void AJetPawn::Pilih(int32 N)
+{
+	const FString File = UTF8_TO_TCHAR(Fisika::Semua[N].File);
+	FGlb G;
+	if (!AdaGlb(File) || !MuatGlb(File, this, G)) { Kabar = FString::Printf(TEXT("Model %s tidak ada"), *File); return; }
+	for (const auto& B : Bagian) if (B.Value) B.Value->DestroyComponent();
+	Bagian.Reset();
+	Asal.Reset();
+	Panas.Reset();
+	Api.Reset();
+	Nomor = N;
+	Kabar.Empty();
+
+	TArray<USceneComponent*> Jadi;
+	for (const FGlbNode& O : G.Node)
+	{
+		UProceduralMeshComponent* M = NewObject<UProceduralMeshComponent>(this);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->SetupAttachment(Akar);
+		M->RegisterComponent();
+		const bool bApi = O.Nama.ToString().StartsWith(TEXT("flame"));
+		if (bApi)
+		{
+			// api afterburner: kerucut halus sebesar api di file, digambar bahan M_Api
+			float R = 20, L = 400;
+			for (const FGlbBagian& B : O.Bagian) for (const FVector& P : B.P) { R = FMath::Max(R, FMath::Abs(P.Y)); L = FMath::Max(L, -P.X); }
+			TArray<FVector> P, Nr;
+			TArray<FVector2D> UV;
+			TArray<int32> I;
+			const int32 A = 24, C = 32;
+			for (int32 X = 0; X <= A; X++) for (int32 Y = 0; Y <= C; Y++)
+			{
+				const float T = (float)X / A, S = 2 * PI * Y / C, Rt = R * (1 - .25f * T) * (1 - T * T * T);
+				P.Add(FVector(-T * L, Rt * FMath::Cos(S), Rt * FMath::Sin(S)));
+				Nr.Add(FVector(0, FMath::Cos(S), FMath::Sin(S)));
+				UV.Add(FVector2D((float)Y / C, T));
+				if (X < A && Y < C) { const int32 K = X * (C + 1) + Y; I.Append({K, K + 1, K + C + 1, K + 1, K + C + 2, K + C + 1}); }
+			}
+			M->CreateMeshSection_LinearColor(0, P, I, Nr, UV, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
+			M->SetCastShadow(false);
+			Api.Add(UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Api")), this));
+			M->SetMaterial(0, Api.Last());
+		}
+		else for (int32 K = 0; K < O.Bagian.Num(); K++)
+		{
+			const FGlbBagian& B = O.Bagian[K];
+			if (!B.I.Num()) continue;
+			M->CreateMeshSection_LinearColor(K, B.P, B.I, B.N, B.UV, TArray<FLinearColor>(), B.T, false);
+			if (B.Bahan <= -2)
+			{
+				// warna, logam, kasar untuk Kelopak, Dalam, Cincin, Turbin
+				static const FLinearColor Warna[] = {{.30f, .27f, .25f}, {.10f, .095f, .09f}, {.20f, .15f, .12f}, {.16f, .15f, .15f}};
+				static const float Logam[] = {.9f, .3f, .8f, .9f}, Kasar[] = {.38f, .75f, .5f, .4f};
+				const int32 R = -2 - B.Bahan;
+				UMaterialInstanceDynamic* I = UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Nosel")), this);
+				I->SetVectorParameterValue(TEXT("Faktor"), Warna[R]);
+				I->SetScalarParameterValue(TEXT("Logam"), Logam[R]);
+				I->SetScalarParameterValue(TEXT("Kasar"), Kasar[R]);
+				I->SetScalarParameterValue(TEXT("Pijar"), R == Rinci::Cincin ? 1.f : R == Rinci::Dalam ? .12f : R == Rinci::Turbin ? .3f : 0.f);
+				M->SetMaterial(K, I);
+				Panas.Add(I);
+			}
+			else if (G.Bahan.IsValidIndex(B.Bahan)) M->SetMaterial(K, G.Bahan[B.Bahan]);
+		}
+		Jadi.Add(M);
+		Bagian.Add(O.Nama, M);
+		Asal.Add(O.Nama, O.Asal);
+	}
+	for (int32 I = 0; I < G.Node.Num(); I++)
+	{
+		if (Jadi.IsValidIndex(G.Node[I].Induk)) Jadi[I]->AttachToComponent(Jadi[G.Node[I].Induk], FAttachmentTransformRules::KeepRelativeTransform);
+		Jadi[I]->SetRelativeTransform(G.Node[I].Asal);
+	}
+}
+
+void AJetPawn::Mulai(bool bLandasan)
+{
+	const Fisika::Pesawat& P = Fisika::Semua[Nomor];
+	J = Fisika::Jet();
+	const double V = bLandasan ? 0 : 230;
+	J.p = bLandasan ? Fisika::Vek{-Peta::LandasanPanjang / 2 + 80, 0, Peta::LandasanTinggi + P.hg} : Fisika::Vek{-7000, -3500, 900};
+	J.f = bLandasan ? Fisika::Vek{1, 0, 0} : Fisika::Norm({.75, .66, 0});
+	J.v = J.f * V;
+	J.V = V;
+	J.h = J.p.z;
+	J.thr = bLandasan ? 0 : .7;
+	J.gear = J.gearPos = J.ground = bLandasan;
+	if (P.lipat > 0) J.sweep = Fisika::LipatOtomatis(V / 340);
+	CamF = J.f;
+	CamU = J.u;
+	Putar = Tunduk = 0;
+	bJatuh = false;
+	Kabar.Empty();
+	SetActorHiddenInGame(false);
+}
+
+Fisika::Kendali AJetPawn::Tombol(APlayerController* PC, float Dt)
+{
+	const auto Tekan = [&](const FKey& A, const FKey& B) { return (PC->IsInputKeyDown(A) || PC->IsInputKeyDown(B)) ? 1. : 0.; };
+	const auto Stik = [&](const FKey& A) { return (double)PC->GetInputAnalogKeyState(A); };
+	const auto Baru = [&](const FKey& A, const FKey& B) { return PC->WasInputKeyJustPressed(A) || PC->WasInputKeyJustPressed(B); };
+	const double RT = Stik(EKeys::Gamepad_RightTriggerAxis), LT = Stik(EKeys::Gamepad_LeftTriggerAxis);
+	const auto J1 = [](double X) { return Fisika::Jepit(X, -1, 1); };
+	Fisika::Kendali C;
+	C.pitch = J1(Tekan(EKeys::W, EKeys::Up) - Tekan(EKeys::S, EKeys::Down) + Stik(EKeys::Gamepad_LeftY));
+	C.roll = J1(Tekan(EKeys::D, EKeys::Right) - Tekan(EKeys::A, EKeys::Left) + Stik(EKeys::Gamepad_LeftX));
+	C.yaw = J1(Tekan(EKeys::Q, EKeys::Gamepad_LeftShoulder) - Tekan(EKeys::E, EKeys::Gamepad_RightShoulder));
+	C.thr = J1(Tekan(EKeys::X, EKeys::X) - Tekan(EKeys::Z, EKeys::Z) + RT - LT);
+	C.ab = Tekan(EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom);
+	C.brake = Tekan(EKeys::B, EKeys::Gamepad_FaceButton_Right);
+	C.man = Tekan(EKeys::T, EKeys::T) > 0 || (RT > .5 && LT > .5) ? 1 : 0;
+
+	if (Baru(EKeys::G, EKeys::Gamepad_FaceButton_Left) && !J.ground) J.gear = 1 - J.gear;
+	if (Baru(EKeys::F, EKeys::Gamepad_DPad_Right) && Fisika::Semua[Nomor].lipat > 0) J.wing = (J.wing + 1) % 3;
+	if (Baru(EKeys::C, EKeys::Gamepad_FaceButton_Top)) Pandangan = (Pandangan + 1) % 3;
+	if (Baru(EKeys::H, EKeys::Gamepad_DPad_Up)) bBantuan = !bBantuan;
+	if (Baru(EKeys::R, EKeys::Gamepad_Special_Left)) Mulai(false);
+	if (Baru(EKeys::L, EKeys::Gamepad_DPad_Down)) Mulai(true);
+	if (Baru(EKeys::Escape, EKeys::Gamepad_Special_Right)) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
+	const FKey Angka[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
+	int32 Mau = -1;
+	for (int32 I = 0; I < FMath::Min(Fisika::Banyak, 9); I++) if (PC->WasInputKeyJustPressed(Angka[I])) Mau = I;
+	if (PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Left)) Mau = (Nomor + 1) % Fisika::Banyak;
+	if (Mau >= 0 && Mau != Nomor) { Pilih(Mau); if (Mau == Nomor) Mulai(J.ground); }
+
+	// melihat sekeliling: tahan tombol mouse kiri atau stik kanan; dilepas, kembali lurus
+	float MX = 0, MY = 0;
+	if (PC->IsInputKeyDown(EKeys::LeftMouseButton)) { PC->GetInputMouseDelta(MX, MY); MX *= .05f; MY *= .05f; }
+	else if (FMath::Abs(Stik(EKeys::Gamepad_RightX)) + FMath::Abs(Stik(EKeys::Gamepad_RightY)) < .01) { Putar *= FMath::Exp(-Dt * 3); Tunduk *= FMath::Exp(-Dt * 3); }
+	Putar = FMath::UnwindRadians(Putar - MX - (float)Stik(EKeys::Gamepad_RightX) * 2.5f * Dt);
+	Tunduk = FMath::Clamp(Tunduk - MY - (float)Stik(EKeys::Gamepad_RightY) * 1.8f * Dt, -1.2f, 1.2f);
+	return C;
+}
+
+void AJetPawn::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	Dt = FMath::Min(Dt, .1f);
+	Umur += Dt;
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) return;
+	const Fisika::Kendali C = Tombol(PC, Dt);
+	if (!bJatuh)
+	{
+		const int32 N = FMath::CeilToInt(Dt / .01f);
+		for (int32 I = 0; I < N && !bJatuh; I++)
+		{
+			const Fisika::Tabrak T = Fisika::Langkah(J, C, Dt / N, Peta::Permukaan(J.p.x, J.p.y), Fisika::Semua[Nomor]);
+			static const TCHAR* const Sebab[] = {TEXT(""), TEXT("Rodanya ditarik waktu masih di tanah"), TEXT("Menyentuh tanah tanpa roda"), TEXT("Turun terlalu cepat"), TEXT("Sayap menyentuh tanah"), TEXT("Hidung menyentuh tanah")};
+			const bool bLaut = J.agl < 6 && Peta::Tinggi(J.p.x, J.p.y) < 0 && (J.ground || T != Fisika::Tabrak::Tidak);
+			if (T == Fisika::Tabrak::Tidak && !bLaut) continue;
+			bJatuh = true;
+			Kabar = FString(bLaut ? TEXT("Masuk laut") : Sebab[(int32)T]) + TEXT(". Tekan R untuk mengulang");
+			SetActorHiddenInGame(true);
+		}
+	}
+	Gerakkan();
+	Kamera(Dt);
+}
+
+// Letak badan dan gerak sirip, sama dengan pose() di game.html. Sudut positif = ujung belakang naik
+void AJetPawn::Gerakkan()
+{
+	SetActorLocationAndRotation(KeUnreal(J.p), FRotationMatrix::MakeFromXZ(KeUnreal(J.f), KeUnreal(J.u)).ToQuat());
+	const auto Putaran = [&](const TCHAR* Nama, const FQuat& Q) {
+		if (USceneComponent** M = Bagian.Find(Nama)) { const FTransform& A = Asal[Nama]; (*M)->SetRelativeRotation(A.GetRotation() * Q); }
+	};
+	// sumbu x di file GLB (kiri) = -y Unreal, dan arah putarnya berbalik
+	const auto Sirip = [&](const TCHAR* Nama, double A) { Putaran(Nama, FQuat(FVector(0, 1, 0), (float)A)); };
+	const auto Batas = [](double X, double B) { return Fisika::Jepit(X, -B, B); };
+	const double Ail = Batas(J.r * .13, .4), Turun = Bagian.Contains(TEXT("flapL")) ? 0 : .3 * J.gearPos, Ekor = Batas(-J.y * 1.5, .3), Flap = -.5 * J.gearPos * (1 - J.sweep);
+	const double Kiri = Batas(J.q * .45 - J.r * .07, .4), Kanan = Batas(J.q * .45 + J.r * .07, .4);
+	Sirip(TEXT("stabL"), Kiri); Sirip(TEXT("stabR"), Kanan);
+	Sirip(TEXT("elevL"), Kiri); Sirip(TEXT("elevR"), Kanan);
+	Sirip(TEXT("ailL"), -Ail - Turun); Sirip(TEXT("ailR"), Ail - Turun);
+	Sirip(TEXT("flapL"), Flap); Sirip(TEXT("flapR"), Flap);
+	Sirip(TEXT("rud"), Ekor); Sirip(TEXT("rudL"), Ekor); Sirip(TEXT("rudR"), Ekor);
+	const float Lipat = (float)(J.sweep * Fisika::Semua[Nomor].lipat);
+	if (Lipat > 0) { Putaran(TEXT("wingL"), FQuat(FVector(0, 0, 1), -Lipat)); Putaran(TEXT("wingR"), FQuat(FVector(0, 0, 1), Lipat)); }
+
+	const auto Tampil = [&](const TCHAR* Nama, bool b) { if (USceneComponent** M = Bagian.Find(Nama)) (*M)->SetVisibility(b); };
+	Tampil(TEXT("gearDown"), J.gearPos > .5);
+	Tampil(TEXT("gearUp"), J.gearPos <= .5);
+	for (const TCHAR* N : {TEXT("canopy"), TEXT("cockpit"), TEXT("glass")}) Tampil(N, Pandangan != 2);
+	const float Ab = (float)J.ab, Goyang = Ab * (.9f + .07f * FMath::Sin(Umur * 50) + .06f * FMath::FRand());
+	for (const TCHAR* N : {TEXT("flameL"), TEXT("flameR")})
+	{
+		Tampil(N, Ab > .04f);
+		if (USceneComponent** M = Bagian.Find(N)) (*M)->SetRelativeScale3D(FVector(FMath::Max(.05f, Goyang), .7f + .3f * Ab, .7f + .3f * Ab));
+	}
+	for (UMaterialInstanceDynamic* M : Api) M->SetScalarParameterValue(TEXT("Kuat"), Goyang);
+	for (UMaterialInstanceDynamic* M : Panas) M->SetScalarParameterValue(TEXT("Nyala"), Goyang + .04f * (float)J.thr);
+}
+
+// Sama dengan camera() di game.html: 0 di belakang jet, 1 jauh, 2 dari hidung
+void AJetPawn::Kamera(float Dt)
+{
+	using namespace Fisika;
+	const double S = FMath::Min(1.f, Dt * 5);
+	CamF = Norm(CamF * (1 - S) + J.f * S);
+	CamU = Norm(CamU * (1 - S) + J.u * S);
+	CamU = Norm(CamU - CamF * Dot(CamU, CamF));
+	Vek F, U, P;
+	if (Pandangan == 2)
+	{
+		F = Rot(Rot(J.f, J.u, Putar), Cross(J.u, Rot(J.f, J.u, Putar)), Tunduk);
+		U = Norm(J.u - F * Dot(J.u, F));
+		const Pesawat& A = Semua[Nomor];
+		P = J.p + J.f * A.mataDepan + J.u * A.mataAtas;
+	}
+	else
+	{
+		F = Rot(CamF, CamU, Putar);
+		const Vek L = Cross(CamU, F);
+		F = Rot(F, L, Tunduk);
+		U = Cross(F, L);
+		const double Jauh = (Pandangan == 1 ? 46 : 21) * Semua[Nomor].jauh * (1 + J.ab * .12);
+		P = J.p - F * Jauh + U * (Jauh * .2);
+		P.z = std::max(P.z, Peta::Permukaan(P.x, P.y) + 1.2);
+		F = Norm(J.p + U * (Jauh * .075) - P);
+		U = Norm(U - F * Dot(U, F));
+	}
+	const double G = bJatuh ? 0 : J.ab * .0011 + Jepit(std::abs(J.g) - 4, 0, 5) * .0006 + (J.ground ? std::min(J.V, 80.) * .000012 : 0);
+	F = Norm(F + U * ((FMath::FRand() - .5) * G) + Cross(U, F) * ((FMath::FRand() - .5) * G));
+	Mata->SetWorldLocationAndRotation(KeUnreal(P), FRotationMatrix::MakeFromXZ(KeUnreal(F), KeUnreal(U)).ToQuat());
+	Mata->SetFieldOfView((float)((Pandangan == 2 ? 72 : 62) + Jepit(J.V / 400, 0, 1) * 14 + J.ab * 4) * 1.25f); // Unreal memakai sudut mendatar
+}

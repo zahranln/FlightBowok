@@ -62,9 +62,20 @@ void AArcadeHUD::DrawHUD()
 	if (!P->Kabar.IsEmpty()) Tulis(P->Kabar, X, H * .3f, 2 * S, .5f, Merah);
 	if (P->bBantuan)
 	{
-		const FString Batas = FString::Printf(TEXT("P  batas fps: %s"), P->bTanpaBatas ? TEXT("tidak ada (laptop lebih panas dan berisik)") : TEXT("60"));
-		const TCHAR* Baris[] = {TEXT("W S  dongak, tunduk      A D  miring      Q E  belok"), TEXT("X Z  gas      Spasi  afterburner      B  rem      T  manuver ekstrem"), TEXT("1 - 9  ganti pesawat      C  kamera      G  roda      F  sayap F-14"), TEXT("R  ulang di udara      L  mulai di landasan      H  tutup bantuan ini      Esc  keluar"), TEXT("Xbox: stik kiri terbang, stik kanan lihat, RT LT gas, A afterburner, B rem, X roda, Y kamera, LB RB belok"), *Batas};
-		for (int32 I = 0; I < 6; I++) Tulis(Baris[I], 40 * S, 40 * S + I * 26 * S, S, 0, Putih);
+		const TCHAR* Baris[] = {TEXT("W S  dongak, tunduk      A D  miring      Q E  belok"), TEXT("X Z  gas      Spasi  afterburner      B  rem      T  manuver ekstrem"), TEXT("1 - 9  ganti pesawat      C  kamera      G  roda      F  sayap F-14"), TEXT("R  ulang di udara      L  mulai di landasan      H  tutup bantuan ini      Esc  menu dan setelan"), TEXT("Xbox: stik kiri terbang, stik kanan lihat, RT LT gas, A afterburner, B rem, X roda, Y kamera, LB RB belok, Start menu")};
+		for (int32 I = 0; I < 5; I++) Tulis(Baris[I], 40 * S, 40 * S + I * 26 * S, S, 0, Putih);
 	}
 	Tulis(P->Kredit(), W - 20 * S, H - 28 * S, .8f * S, 1, FLinearColor(1, 1, 1, .55f));
+	if (P->bMenu)
+	{
+		DrawRect(FLinearColor(0, 0, 0, .55f), 0, 0, W, H);
+		const TCHAR* Isi[] = {TEXT("Lanjut terbang"), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), TEXT("Keluar dari game")};
+		for (int32 I = 0; I < 3; I++)
+		{
+			const FBox2D K = AJetPawn::KotakMenu(I, W, H);
+			const bool b = I == P->Pilihan;
+			DrawRect(b ? FLinearColor(.1f, .45f, .2f, .85f) : FLinearColor(0, 0, 0, .5f), K.Min.X, K.Min.Y, K.GetSize().X, K.GetSize().Y);
+			Tulis(Isi[I], X, K.Min.Y + 13 * S, 1.3f * S, .5f, b ? FLinearColor::White : Putih);
+		}
+	}
 }

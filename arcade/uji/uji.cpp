@@ -41,6 +41,17 @@ static bool UjiRinci()
 	}
 	return !Rinci::Cari("f15") && Rinci::Buat("f15").Bagian[0].empty();
 }
+// Ban: cuma bagian luar roda yang menyentuh tanah; pelek dan kaki roda tetap
+static bool UjiBan()
+{
+	const double Pi = 3.14159265358979; std::vector<Halus::Segitiga> T;
+	const auto roda = [&](double y, double x) { Rinci::Kisi(T, 4, 24, [&](int i, int j) { const double r[5] = {.1, .3, .44, .44, .1}, l[5] = {-.15, -.15, -.15, .15, .15}, a = 2 * Pi * (j % 24) / 24; return Vek{x + l[i], y + r[i] * std::cos(a), r[i] * std::sin(a)}; }); };
+	roda(0, 0); roda(3, 2); Rinci::Kisi(T, 4, 8, [&](int i, int j) { return Vek{.5 + .05 * std::cos(j * Pi / 4), i * .5, .05 * std::sin(j * Pi / 4)}; });
+	const size_t n = T.size(); const auto K = Rinci::Ban(T);
+	const bool b = K.size() == 96 && K.size() + T.size() == n;
+	if (!b) std::printf("ban salah: %zu dari %zu\n", K.size(), n);
+	return b;
+}
 // Landasan rata, laut di tepi peta, dan tanahnya tidak meloncat
 static bool UjiPeta()
 {
@@ -56,7 +67,7 @@ static bool UjiPeta()
 }
 int main(int banyak, char**)
 {
-	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiPeta() ? 0 : 1;
+	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiPeta() ? 0 : 1;
 	char k; const Pesawat* P = nullptr; Jet j;
 	while (std::scanf(" %c", &k) == 1)
 	{

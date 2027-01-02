@@ -3,11 +3,13 @@
 #pragma once
 #include "Halus.h"
 #include <cstring>
+#include <map>
+#include <tuple>
 
 namespace Rinci
 {
 using Halus::Segitiga; using Halus::Titik; using namespace Fisika;
-enum Bahan { Kelopak, Dalam, Cincin, Turbin, BanyakBahan }; // logam terbakar, keramik berjelaga, penyala afterburner, baling turbin
+enum Bahan { Kelopak, Dalam, Cincin, Turbin, Karet, BanyakBahan }; // logam terbakar, keramik berjelaga, penyala afterburner, baling turbin, ban
 
 // ujung: z bibir nosel, r jari-jarinya. pangkal: z dan jari-jari tempat kelopak keluar dari badan. daun 0 = kelopak aslinya sudah bagus, cukup isi dalamnya.
 // kotak: F-22, lubangnya persegi (setengah lebar, setengah tinggi)
@@ -117,6 +119,47 @@ inline bool Dibuang(const char* file, const Segitiga& t)
 		if (d > r || z > N->pangkal + 6 || (!N->daun && z < N->ujung + .02)) return false;
 	}
 	return dekat < N->pangkal + 1.5;
+}
+
+// Memisahkan karet ban dari roda pendaratan yang modelnya cuma satu warna. Ban = potongan bulat yang menyentuh tanah, bagian luarnya saja
+inline std::vector<Segitiga> Ban(std::vector<Segitiga>& S)
+{
+	std::map<std::tuple<long, long, long>, int> Kunci;
+	std::vector<int> Induk;
+	const auto akar = [&](int i) { while (Induk[i] != i) i = Induk[i] = Induk[Induk[i]]; return i; };
+	const auto nomor = [&](const Vek& p) {
+		const auto r = Kunci.insert({std::make_tuple(std::lround(p.x * 1000), std::lround(p.y * 1000), std::lround(p.z * 1000)), (int)Induk.size()});
+		if (r.second) Induk.push_back((int)Induk.size());
+		return r.first->second;
+	};
+	double tanah = 1e9;
+	std::vector<int> Milik;
+	for (const Segitiga& t : S)
+	{
+		const int a = nomor(t[0].p);
+		for (int k = 1; k < 3; k++) { const int b = akar(nomor(t[k].p)); Induk[b] = akar(a); }
+		Milik.push_back(a);
+		for (const Titik& q : t) tanah = std::min(tanah, q.p.y);
+	}
+	struct Kotak { Vek a{1e9, 1e9, 1e9}, b{-1e9, -1e9, -1e9}; };
+	std::map<int, Kotak> K;
+	for (size_t i = 0; i < S.size(); i++) for (const Titik& q : S[i])
+	{
+		Kotak& k = K[akar(Milik[i])];
+		k.a = {std::min(k.a.x, q.p.x), std::min(k.a.y, q.p.y), std::min(k.a.z, q.p.z)};
+		k.b = {std::max(k.b.x, q.p.x), std::max(k.b.y, q.p.y), std::max(k.b.z, q.p.z)};
+	}
+	std::vector<Segitiga> Karet, Sisa;
+	for (size_t i = 0; i < S.size(); i++)
+	{
+		const Kotak& k = K[akar(Milik[i])];
+		const Vek u = k.b - k.a, c = (k.a + k.b) * .5;
+		bool ban = u.y > .4 && std::abs(u.y - u.z) < .03 && u.x < u.y * .7 && k.a.y < tanah + .12;
+		for (const Titik& q : S[i]) ban = ban && std::hypot(q.p.y - c.y, q.p.z - c.z) > u.y * .31;
+		(ban ? Karet : Sisa).push_back(S[i]);
+	}
+	S = std::move(Sisa);
+	return Karet;
 }
 
 inline Hasil Buat(const char* file)

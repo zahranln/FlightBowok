@@ -94,9 +94,9 @@ void AJetPawn::Pilih(int32 N)
 			M->CreateMeshSection_LinearColor(K, B.P, B.I, B.N, B.UV, TArray<FLinearColor>(), B.T, false);
 			if (B.Bahan <= -2)
 			{
-				// warna, logam, kasar untuk Kelopak, Dalam, Cincin, Turbin
-				static const FLinearColor Warna[] = {{.30f, .27f, .25f}, {.10f, .095f, .09f}, {.20f, .15f, .12f}, {.16f, .15f, .15f}};
-				static const float Logam[] = {.9f, .3f, .8f, .9f}, Kasar[] = {.38f, .75f, .5f, .4f};
+				// warna, logam, kasar untuk Kelopak, Dalam, Cincin, Turbin, Karet
+				static const FLinearColor Warna[] = {{.30f, .27f, .25f}, {.10f, .095f, .09f}, {.20f, .15f, .12f}, {.16f, .15f, .15f}, {.022f, .021f, .02f}};
+				static const float Logam[] = {.9f, .3f, .8f, .9f, 0}, Kasar[] = {.38f, .75f, .5f, .4f, .85f};
 				const int32 R = -2 - B.Bahan;
 				UMaterialInstanceDynamic* I = UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Nosel")), this);
 				I->SetVectorParameterValue(TEXT("Faktor"), Warna[R]);
@@ -211,14 +211,14 @@ void AJetPawn::Uji(float Dt)
 	struct FAdegan { const TCHAR* Nama; int32 Jet; bool bLandasan; float Putar, Tunduk, Ab; int32 Pandangan; Fisika::Vek P; };
 	static const FAdegan Semua[] = {
 		{TEXT("f22-belakang"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
-		{TEXT("f22-depan"), 0, false, 2.6f, -.15f, 0, 0, {-7000, -3500, 900}},
-		{TEXT("f22-landasan"), 0, true, 2.2f, -.1f, 0, 0, {}},
-		{TEXT("f16-api"), 3, false, .5f, -.1f, 1, 0, {6000, -5000, 1500}},
-		{TEXT("f14-samping"), 1, false, 1.5f, -.2f, 0, 0, {-3000, 5000, 1200}},
-		{TEXT("peta-atas"), 0, false, 0, -.6f, 0, 1, {-9000, -9000, 5500}},
+		{TEXT("f22-depan"), 0, false, 2.6f, .15f, 0, 0, {-7000, -3500, 900}},
+		{TEXT("f22-landasan"), 0, true, 2.2f, .1f, 0, 0, {}},
+		{TEXT("f16-api"), 3, false, .5f, .1f, 1, 0, {6000, -5000, 1500}},
+		{TEXT("f14-samping"), 1, false, 1.5f, .2f, 0, 0, {-3000, 5000, 1200}},
+		{TEXT("peta-atas"), 0, false, 0, .6f, 0, 1, {-9000, -9000, 5500}},
 		{TEXT("rendah-laut"), 4, false, 0, 0, 1, 0, {-9500, -500, 90}},
 		{TEXT("hidung"), 5, false, 0, 0, 0, 2, {-7000, -3500, 900}},
-		{TEXT("f15"), 2, false, 2.3f, -.2f, 0, 0, {9000, 4000, 2500}}, {TEXT("mig29"), 6, false, 2.3f, -.2f, 0, 0, {9000, 4000, 2500}}, {TEXT("su57"), 7, false, 2.3f, -.2f, 0, 0, {9000, 4000, 2500}},
+		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}},
 	};
 	Lama += Dt;
 	if (Adegan >= 0)

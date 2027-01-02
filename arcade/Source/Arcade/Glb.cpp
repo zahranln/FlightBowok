@@ -256,6 +256,8 @@ bool MuatGlb(const FString& File, UObject* Pemilik, FGlb& Hasil)
 		}
 	}
 	const std::string Nama = TCHAR_TO_UTF8(*File);
+	TArray<FGlbBagian> Ban;
+	Ban.SetNum(Kerja.Num());
 	ParallelFor(Kerja.Num(), [&](int32 W) {
 		const FKerja& Q0 = Kerja[W];
 		FGlbNode& N = Hasil.Node[Q0.Node];
@@ -282,8 +284,10 @@ bool MuatGlb(const FString& File, UObject* Pemilik, FGlb& Hasil)
 			}
 			if (bBenar && !(bBadan && Rinci::Dibuang(Nama.c_str(), T))) S.push_back(T);
 		}
+		if (!bUV && NamaNode == TEXT("gearDown")) { Ban[W].Bahan = -2 - Rinci::Karet; Susun(Halus::Haluskan(Rinci::Ban(S)), Ban[W]); }
 		Susun(bApi ? S : Halus::Haluskan(std::move(S)), O);
 	});
+	for (int32 W = 0; W < Kerja.Num(); W++) if (Ban[W].I.Num()) Hasil.Node[Kerja[W].Node].Bagian.Add(MoveTemp(Ban[W]));
 	// nosel baru jadi satu node sendiri
 	const Rinci::Hasil R = Rinci::Buat(Nama.c_str());
 	FGlbNode Nosel;

@@ -29,6 +29,7 @@ private:
 	Fisika::Kendali Tombol(class APlayerController* PC, float Dt);
 	void Gerakkan();
 	void Kamera(float Dt);
+	void Uji(float Dt);
 
 	UPROPERTY() class USceneComponent* Akar;
 	UPROPERTY() class UCameraComponent* Mata;
@@ -40,4 +41,8 @@ private:
 	bool bJatuh = false;
 	Fisika::Vek CamF, CamU; // arah kamera, menyusul arah jet pelan-pelan
 	float Putar = 0, Tunduk = 0, Umur = 0;
+	// mode uji (-uji di baris perintah): nomor adegan, lama adegan, jumlah gambar dan waktu untuk menghitung fps
+	bool bUji = false;
+	int32 Adegan = -1, Gambar = 0;
+	float Lama = 0, Waktu = 0;
 };

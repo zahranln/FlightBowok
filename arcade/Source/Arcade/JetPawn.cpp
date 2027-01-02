@@ -1,12 +1,19 @@
 #include "JetPawn.h"
 #include "Camera/CameraComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Glb.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Peta.h"
 #include "ProceduralMeshComponent.h"
 #include "Rinci.h"
+#include "UnrealClient.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogUji, Log, All);
 
 AJetPawn::AJetPawn()
 {
@@ -23,6 +30,7 @@ void AJetPawn::BeginPlay()
 	Super::BeginPlay();
 	Pilih(0);
 	Mulai(false);
+	bUji = FParse::Param(FCommandLine::Get(), TEXT("uji"));
 }
 
 FString AJetPawn::NamaJet() const { return UTF8_TO_TCHAR(Fisika::Semua[Nomor].Nama); }
@@ -177,7 +185,7 @@ void AJetPawn::Tick(float Dt)
 	Umur += Dt;
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) return;
-	const Fisika::Kendali C = Tombol(PC, Dt);
+	const Fisika::Kendali C = bUji ? Fisika::Kendali() : Tombol(PC, Dt);
 	if (!bJatuh)
 	{
 		const int32 N = FMath::CeilToInt(Dt / .01f);
@@ -192,8 +200,47 @@ void AJetPawn::Tick(float Dt)
 			SetActorHiddenInGame(true);
 		}
 	}
+	if (bUji) Uji(Dt);
 	Gerakkan();
 	Kamera(Dt);
+}
+
+// Arcade.uproject -game -uji: terbang sendiri lewat beberapa adegan, mengambil gambar ke Saved/Uji dan menulis fps ke log, lalu keluar
+void AJetPawn::Uji(float Dt)
+{
+	struct FAdegan { const TCHAR* Nama; int32 Jet; bool bLandasan; float Putar, Tunduk, Ab; int32 Pandangan; Fisika::Vek P; };
+	static const FAdegan Semua[] = {
+		{TEXT("f22-belakang"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
+		{TEXT("f22-depan"), 0, false, 2.6f, -.15f, 0, 0, {-7000, -3500, 900}},
+		{TEXT("f22-landasan"), 0, true, 2.2f, -.1f, 0, 0, {}},
+		{TEXT("f16-api"), 3, false, .5f, -.1f, 1, 0, {6000, -5000, 1500}},
+		{TEXT("f14-samping"), 1, false, 1.5f, -.2f, 0, 0, {-3000, 5000, 1200}},
+		{TEXT("peta-atas"), 0, false, 0, -.6f, 0, 1, {-9000, -9000, 5500}},
+		{TEXT("rendah-laut"), 4, false, 0, 0, 1, 0, {-9500, -500, 90}},
+		{TEXT("hidung"), 5, false, 0, 0, 0, 2, {-7000, -3500, 900}},
+		{TEXT("f15"), 2, false, 2.3f, -.2f, 0, 0, {9000, 4000, 2500}}, {TEXT("mig29"), 6, false, 2.3f, -.2f, 0, 0, {9000, 4000, 2500}}, {TEXT("su57"), 7, false, 2.3f, -.2f, 0, 0, {9000, 4000, 2500}},
+	};
+	Lama += Dt;
+	if (Adegan >= 0)
+	{
+		const FAdegan& A = Semua[Adegan];
+		Putar = A.Putar;
+		Tunduk = A.Tunduk;
+		J.ab = A.Ab;
+		if (Lama > 5) { Gambar++; Waktu += GetWorld()->GetDeltaSeconds(); } // 5 detik pertama: tunggu tekstur, awan, dan terang layar
+		if (Gambar && Lama - Dt <= 8 && Lama > 8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Uji") / (FString(A.Nama) + TEXT(".png")), true, false);
+		if (Lama < 9) return;
+		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps, %s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), bJatuh ? *Kabar : TEXT("terbang"));
+	}
+	Lama = Waktu = 0;
+	Gambar = 0;
+	if (++Adegan >= UE_ARRAY_COUNT(Semua)) { FPlatformMisc::RequestExit(false); Adegan = 0; return; }
+	const FAdegan& A = Semua[Adegan];
+	if (A.Jet != Nomor) Pilih(A.Jet);
+	Mulai(A.bLandasan);
+	if (!A.bLandasan) { J.p = A.P; J.h = J.p.z; }
+	Pandangan = A.Pandangan;
+	bBantuan = Adegan == 0;
 }
 
 // Letak badan dan gerak sirip, sama dengan pose() di game.html. Sudut positif = ujung belakang naik

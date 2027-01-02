@@ -62,11 +62,11 @@ void AArcadeHUD::DrawHUD()
 		const float Kotak = 6000, KeJet = FVector::Dist(Mata, P->GetActorLocation());
 		TArray<FCanvasUVTri> Segitiga; // DrawLine selalu pekat, jadi garisnya segitiga tipis yang memudar ke ujung
 		FRandomStream Acak(7);
-		for (int32 I = 0; I < 90; I++)
+		for (int32 I = 0; I < 200; I++)
 		{
 			const FVector T = FVector(Acak.GetFraction(), Acak.GetFraction(), Acak.GetFraction()) - Mata / Kotak;
 			const FVector C = FVector(FMath::Frac(T.X) - .5f, FMath::Frac(T.Y) - .5f, FMath::Frac(T.Z) - .5f) * Kotak;
-			const float Jarak = C.Size(), Terang = (float)P->Tukik * .4f * FMath::Clamp((Jarak - 500) / 500, 0.f, 1.f) * FMath::Clamp(2 - Jarak / 1500, 0.f, 1.f);
+			const float Jarak = C.Size(), Terang = (float)P->Tukik * .7f * FMath::Clamp((Jarak - 500) / 500, 0.f, 1.f) * FMath::Clamp(2 - Jarak / 1500, 0.f, 1.f);
 			if (Terang < .02f) continue;
 			const FVector Q = Project(Mata + C), R = Project(Mata + C + Ekor);
 			const FVector2D Panjang(R.X - Q.X, R.Y - Q.Y);

@@ -6,7 +6,7 @@
 
 namespace Awan
 {
-static const int Sisi = 128;
+static const int Sisi = 128, SisiLetak = 1024; // SisiLetak: peta letak awan, satu ulangan 120 km
 
 inline uint32_t Acak(int x, int y, int z, int benih)
 {
@@ -50,5 +50,17 @@ inline void Titik(int x, int y, int z, uint8_t* bgra)
 	const float r = g * .75f + h * .45f, d = Gelembung(X, Y, Z, 7, 7) * .6f + Gelembung(X, Y, Z, 14, 8) * .28f + Gelembung(X, Y, Z, 28, 9) * .12f;
 	const auto b = [](float t) { return (uint8_t)std::lround(std::min(1.f, std::max(0.f, t)) * 255); };
 	bgra[0] = 0; bgra[1] = b((d - .15f) / .65f); bgra[2] = b((r - .2f) / .7f); bgra[3] = 255;
+}
+
+// Letak awan dilihat dari atas: 0 langit kosong, 255 tengah gumpalan besar
+inline uint8_t Letak(int x, int y)
+{
+	float X = (x + .5f) / SisiLetak, Y = (y + .5f) / SisiLetak;
+	const auto lapis = [](float x, float y, int n, int b) { return (Halus(x, y, .37f, n, b) * 8 + Halus(x, y, .37f, n * 2, b + 1) * 4 + Halus(x, y, .37f, n * 4, b + 2) * 2 + Halus(x, y, .37f, n * 8, b + 3)) / 15; };
+	const float dx = lapis(X, Y, 20, 20) - .5f, dy = lapis(X, Y, 20, 30) - .5f;
+	X += dx * .03f; Y += dy * .03f;
+	const float c = lapis(X, Y, 8, 40) * .58f + Halus(X, Y, .37f, 33, 50) * .30f + Halus(X, Y, .37f, 92, 51) * .12f;
+	const float t = std::min(1.f, std::max(0.f, (c - .495f) / .215f));
+	return (uint8_t)std::lround(t * t * (3 - 2 * t) * 255);
 }
 }

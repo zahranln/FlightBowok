@@ -4,7 +4,7 @@ import os, re, subprocess, sys, tempfile, types
 DI = os.path.dirname(os.path.abspath(__file__))
 SEMUA = []
 # keluaran tiap jenis node: banyak angka
-LEBAR = {'WorldPosition': 3, 'CameraPositionWS': 3, 'VertexNormalWS': 3, 'CameraVectorWS': 3, 'TextureCoordinate': 2, 'Time': 1, 'PerInstanceRandom': 1, 'ScalarParameter': 1, 'VectorParameter': 3, 'TextureObjectParameter': 'pola'}
+LEBAR = {'WorldPosition': 3, 'CameraPositionWS': 3, 'VertexNormalWS': 3, 'CameraVectorWS': 3, 'TextureCoordinate': 2, 'Time': 1, 'PerInstanceRandom': 1, 'ScalarParameter': 1, 'VectorParameter': 3}
 
 
 class Benda:
@@ -26,6 +26,8 @@ def lebar(n, jalan):
     assert jalan == '', (n.jenis, jalan)
     if n.jenis == 'Custom':
         return n.sifat['output_type']
+    if n.jenis == 'TextureObjectParameter':
+        return {'Pola': 'Texture3D', 'Letak': 'Texture2D'}[n.sifat['parameter_name']]
     if n.jenis == 'Multiply':
         a, b = (lebar(*n.masuk[k]) for k in 'AB')
         assert a == b or 1 in (a, b)
@@ -84,17 +86,18 @@ bahan.buat()
 gagal = 0
 hlsl = [(m, n) for m, n in SEMUA if n.jenis == 'Custom']
 for m, n in hlsl:
-    f = lambda w: 'Texture3D' if w == 'pola' else f'float{w}' if w > 1 else 'float'
+    f = lambda w: w if isinstance(w, str) else f'float{w}' if w > 1 else 'float'
     isi = {k: lebar(*n.masuk[k]) for k in (i.sifat['input_name'] for i in n.sifat['inputs'])}
     w = n.sifat['output_type']
     # glslang keliru mengira struct lokal yang dipakai dua kali itu rekursi, jadi dinaikkan ke luar fungsi
     kode, luar = n.sifat['code'], ''
     if kode.startswith(bahan.BISING):
         kode, luar = 'FB B;' + kode[len(bahan.BISING):], bahan.BISING.replace('} B;', '};')
-    tanda = lambda n: ''.join(f', SamplerState {k}Sampler' if v == 'pola' else '' for k, v in [(n, isi[n])])
-    s = luar + f"{f(w)} Node({', '.join(f(v) + ' ' + k + tanda(k) for k, v in isi.items())})\n{{\n{kode}\n}}\n" + 'float4 main(' + ', '.join(f'{f(v)} i{i} : TEXCOORD{i}' for i, v in enumerate(isi.values()) if v != 'pola') + ') : SV_Target\n{\n' + f"{f(w)} o=Node({', '.join('tp, sp' if v == 'pola' else f'i{i}' for i, v in enumerate(isi.values()))}); return float4({'o' if w == 4 else 'o' + ',0' * (4 - w)});\n}}\n"
-    if 'pola' in isi.values():
-        s = 'Texture3D tp : register(t0); SamplerState sp : register(s0);\nfloat4 Texture3DSampleLevel(Texture3D t, SamplerState s, float3 u, float m) { return t.SampleLevel(s, u, m); }\n' + s
+    tanda = lambda n: ''.join(f', SamplerState {k}Sampler' if isinstance(v, str) else '' for k, v in [(n, isi[n])])
+    s = luar + f"{f(w)} Node({', '.join(f(v) + ' ' + k + tanda(k) for k, v in isi.items())})\n{{\n{kode}\n}}\n" + 'float4 main(' + ', '.join(f'{f(v)} i{i} : TEXCOORD{i}' for i, v in enumerate(isi.values()) if not isinstance(v, str)) + ') : SV_Target\n{\n' + f"{f(w)} o=Node({', '.join(f't{v}, sp' if isinstance(v, str) else f'i{i}' for i, v in enumerate(isi.values()))}); return float4({'o' if w == 4 else 'o' + ',0' * (4 - w)});\n}}\n"
+    for v, d in (('Texture3D', 3), ('Texture2D', 2)):
+        if v in isi.values():
+            s = f'{v} t{v} : register(t{d}); SamplerState sp : register(s0);\nfloat4 {v}SampleLevel({v} t, SamplerState s, float{d} u, float m) {{ return t.SampleLevel(s, u, m); }}\n' + s
     with tempfile.NamedTemporaryFile('w', suffix='.frag.hlsl', delete=False) as t:
         t.write(s)
     r = subprocess.run(['glslangValidator', '-D', '-S', 'frag', '-e', 'main', '-V', '-o', os.devnull, t.name], capture_output=True, text=True)

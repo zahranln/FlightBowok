@@ -101,6 +101,14 @@ for(const k in G.JETS){await G.pick(k);const am=(G.jet.am??.5)*57.3;let a=0,g=0;
 }
 ok('F-16 paling cepat berguling, F-14 paling lambat',['F-15','F-18','F-22','F-35','MiG-29','Su-57'].every(k=>miring[k]<miring['F-16']&&miring[k]>miring['F-14']),JSON.stringify(miring));
 ok('160 km/j: nosel F-22 dan Su-57 masih mengangkat hidung, F-15 tidak',Math.min(angkat['F-22'],angkat['Su-57'])>angkat['F-15']+15,JSON.stringify(angkat));
+// nosel membelok tanpa T: pelan tetap bisa diarahkan, kencang tidak berubah, dan noselnya kelihatan bergerak ke arah yang benar
+{const lambat={};for(const k of['F-15','F-22','Su-57']){await G.pick(k);const jauh=()=>-9e3,coba=(v,c)=>{G.spawn(2);G.J.v=G.J.f.map(x=>x*v);G.J.thr=1;const f=G.J.f,u=G.J.u;run(1,c,jauh);const d=(a,b)=>Math.acos(Math.min(1,a.reduce((s,x,i)=>s+x*b[i],0)))*57.3;return[d(G.J.f,f),d(G.J.u,u)]};
+  lambat[k]=[coba(45,{pitch:1})[0],coba(45,{yaw:1})[0],coba(45,{roll:1})[1],coba(250,{yaw:1})[0]].map(x=>+x.toFixed(1));
+  if(k!='F-15'){const n=G.model.getNode('nozL'),r=G.model.getNode('nozR'),api=G.model.getNode('flameL');G.spawn(2);G.J.q=.4;G.J.r=0;G.J.y=.3;G.pose(0);const m=n.matrix;
+   ok(k+': nosel ikut hidung naik'+(k=='Su-57'?' dan belok kiri':', tidak ke samping'),-m[9]>.1&&(k=='Su-57'?-m[8]>.1:Math.abs(m[8])<1e-6)&&!!r&&!!api,[m[8],m[9]].map(x=>x.toFixed(2)).join(' '))}}
+ const[a,b,c]=[lambat['F-15'],lambat['F-22'],lambat['Su-57']];
+ ok('160 km/j tanpa T: F-22 cuma naik turun lebih lincah, Su-57 semua arah',b[0]>a[0]+4&&c[0]>a[0]+4&&c[1]>a[1]+5&&c[2]>a[2]*1.5&&Math.abs(b[1]-a[1])<3,JSON.stringify(lambat));
+ ok('900 km/j: belok datar Su-57 tetap wajar',Math.abs(c[3]-a[3])<2,'')}
 await G.pick('F-22');G.spawn(2);G.J.v=G.J.f.map(x=>x*125);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));G.sim(.1);ok('T menyalakan manuver',G.J.man>.9,G.J.man);dispatchEvent(new KeyboardEvent('keyup',{code:'KeyT'}));G.sim(.1);ok('T dilepas: batas kembali',G.J.man==0,'');
 navigator.getGamepads=()=>[null,gp];tes(O,[],.1);G.J.v=G.J.f.map(x=>x*125);{const gas=G.J.thr;atur(O,6,7);G.pad(.01);G.sim(.1);ok('LT dan RT bareng: manuver, gas tetap',G.J.man==1&&G.J.thr==gas&&G.J.q>.1,'');for(const i of[6,7]){atur(O,i);G.pad(.01);G.sim(.1);ok((i==6?'LT':'RT')+' saja: bukan manuver',G.J.man==0,'')}};atur(O);G.pad(.01);navigator.getGamepads=asli;
 // data asli: sedikit di bawah angka asli jet harus masih bertambah kencang, sedikit di atasnya melambat

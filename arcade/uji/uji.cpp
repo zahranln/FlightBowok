@@ -70,7 +70,7 @@ static bool UjiAwan()
 	if (!b) std::printf("pola awan salah: tepi %g, dalam %g, rata %g, sebar %g\n", pinggir, dalam, rata, sebar);
 	return b;
 }
-// Suara: tidak pernah rusak atau pecah, mengikuti keadaan jet, tiap kejadian terdengar, dan bisa bisu
+// Suara: tidak pernah rusak, pecah, atau brebet (keras desisnya harus rata dari waktu ke waktu), mengikuti keadaan jet, tiap kejadian terdengar, dan bisa bisu
 static bool UjiBunyi()
 {
 	using namespace Bunyi;
@@ -82,7 +82,14 @@ static bool UjiBunyi()
 			double j = 0; for (const double d : {lewati, detik}) { o.assign((size_t)(d * laju) * 2, 0); m.Isi(o.data(), (int)o.size() / 2, laju); j = 0; for (const float x : o) { j += x * x; if (!(std::abs(x) < 1)) rusak = true; } }
 			return 10 * std::log10(j / std::max<size_t>(1, o.size()) + 1e-12);
 		};
-		const double diam = dB(2, 11); m.Mau[Gas] = 1; const double penuh = dB(2, 2); m.Mau[Api] = 1; const double api = dB(2, 1);
+		// simpangan baku keras desis (selisih contoh bersebelahan) antar potongan 40 ms, dalam dB
+		const auto brebet = [&]() {
+			const size_t n = (size_t)(laju * .04) * 2; double a = 0, b = 0; int k = 0;
+			for (size_t i = 0; i + n <= o.size(); i += n, k++) { double e = 0; for (size_t q = i + 2; q < i + n; q++) { const double d = o[q] - o[q - 2]; e += d * d; } e = 10 * std::log10(e + 1e-12); a += e; b += e * e; }
+			return std::sqrt(std::max(0., b / k - a * a / k / k));
+		};
+		const double diam = dB(2, 11), b0 = brebet(); m.Mau[Gas] = 1; const double penuh = dB(2, 2), b1 = brebet(); m.Mau[Api] = 1; const double api = dB(2, 1), b2 = brebet();
+		if (std::max({b0, b1, b2}) > .8) { std::printf("suara %s brebet: diam %g, penuh %g, api %g dB\n", SemuaGaya[g].Nama, b0, b1, b2); return false; }
 		m.Mau[Api] = 0; m.Mau[Gas] = 0; m.Mau[Dalam] = 1; const double hidung = dB(2, 3); m.Mau[Dalam] = 0;
 		bool sunyi = false;
 		for (int k = 0; k < BanyakKejadian; k++) { const double a = dB(.25, 3); m.Kejadian[k]++; if (dB(.25, 0) < a + 3) { std::printf("kejadian %d tidak terdengar\n", k); sunyi = true; } }

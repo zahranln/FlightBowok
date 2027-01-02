@@ -1,0 +1,211 @@
+#include "Dunia.h"
+#include "Async/ParallelFor.h"
+#include "Awan.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Engine/VolumeTexture.h"
+#include "Glb.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Peta.h"
+#include "ProceduralMeshComponent.h"
+#include "UObject/ConstructorHelpers.h"
+
+ADunia::ADunia()
+{
+	RootComponent = Akar = CreateDefaultSubobject<USceneComponent>(TEXT("Akar"));
+
+	Matahari = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Matahari"));
+	Matahari->SetupAttachment(Akar);
+	Matahari->SetMobility(EComponentMobility::Movable);
+	Matahari->SetRelativeRotation(FRotator(-32, 145, 0));
+	Matahari->Intensity = 10;
+	Matahari->LightSourceAngle = .53f;
+	Matahari->SetAtmosphereSunLight(true);
+	Matahari->DynamicShadowDistanceMovableLight = 300000; // 3 km
+	Matahari->DynamicShadowCascades = 5;
+	Matahari->CascadeDistributionExponent = 4; // bayangan di badan jet paling tajam
+	Matahari->bCastCloudShadows = true;
+	Matahari->CloudShadowStrength = .7f;
+	Matahari->CloudShadowExtent = 40;
+	Matahari->bEnableLightShaftBloom = true;
+	Matahari->BloomScale = .08f;
+
+	CahayaLangit = CreateDefaultSubobject<USkyLightComponent>(TEXT("CahayaLangit"));
+	CahayaLangit->SetupAttachment(Akar);
+	CahayaLangit->SetMobility(EComponentMobility::Movable);
+	CahayaLangit->bRealTimeCapture = true; // pantulan di badan jet ikut langit dan awan
+
+	Udara = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Udara"));
+	Udara->SetupAttachment(Akar);
+
+	Gumpalan = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Awan")); // bahannya M_Awan, dipasang Mendung()
+	Gumpalan->SetupAttachment(Akar);
+	Gumpalan->LayerBottomAltitude = 2.1f; // km, di atas hampir semua puncak gunung
+	Gumpalan->LayerHeight = 4.2f;
+
+	Kabut = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Kabut"));
+	Kabut->SetupAttachment(Akar);
+	Kabut->FogDensity = .004f;
+	Kabut->FogHeightFalloff = .04f;
+	Kabut->FogInscatteringColor = Kabut->DirectionalInscatteringColor = FLinearColor::Black; // warnanya dari langit
+
+	Warna = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Warna"));
+	Warna->SetupAttachment(Akar);
+	Warna->bUnbound = true;
+	FPostProcessSettings& S = Warna->Settings;
+	S.bOverride_BloomIntensity = true; S.BloomIntensity = .8f;
+	S.bOverride_MotionBlurAmount = true; S.MotionBlurAmount = .2f;
+	S.bOverride_MotionBlurMax = true; S.MotionBlurMax = 3;
+	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = .3f;
+	S.bOverride_AutoExposureSpeedUp = true; S.AutoExposureSpeedUp = 2;
+	S.bOverride_VignetteIntensity = true; S.VignetteIntensity = .3f;
+	S.bOverride_ColorSaturation = true; S.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1);
+	S.bOverride_ColorContrast = true; S.ColorContrast = FVector4(1.05f, 1.05f, 1.05f, 1);
+	S.bOverride_ScreenSpaceReflectionIntensity = true; S.ScreenSpaceReflectionIntensity = 100;
+	S.bOverride_ScreenSpaceReflectionQuality = true; S.ScreenSpaceReflectionQuality = 60;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Datar(TEXT("/Engine/BasicShapes/Plane.Plane")), Kotak(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	Kubus = Kotak.Object;
+	Laut = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Laut"));
+	Laut->SetupAttachment(Akar);
+	Laut->SetStaticMesh(Datar.Object);
+	Laut->SetRelativeScale3D(FVector(400000, 400000, 1)); // 400 km, sampai cakrawala
+	Laut->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Laut->SetCastShadow(false);
+}
+
+void ADunia::BeginPlay()
+{
+	Super::BeginPlay();
+	Mendung();
+	Pulau();
+	Bangunan();
+}
+
+// Pola gumpalan awan 128 x 128 x 128 (Awan.h), dihitung waktu game mulai
+void ADunia::Mendung()
+{
+	const int32 L = Awan::Sisi;
+	UVolumeTexture* T = NewObject<UVolumeTexture>(this, NAME_None, RF_Transient);
+	T->PlatformData = new FTexturePlatformData();
+	T->PlatformData->SizeX = T->PlatformData->SizeY = L;
+	T->PlatformData->SetNumSlices(L);
+	T->PlatformData->PixelFormat = PF_B8G8R8A8;
+	FTexture2DMipMap* M = new FTexture2DMipMap();
+	M->SizeX = M->SizeY = M->SizeZ = L;
+	T->PlatformData->Mips.Add(M);
+	M->BulkData.Lock(LOCK_READ_WRITE);
+	uint8* P = (uint8*)M->BulkData.Realloc((int64)L * L * L * 4);
+	ParallelFor(L, [&](int32 Z) { for (int32 Y = 0; Y < L; Y++) for (int32 X = 0; X < L; X++) Awan::Titik(X, Y, Z, P + ((int64)(Z * L + Y) * L + X) * 4); });
+	M->BulkData.Unlock();
+	T->SRGB = false;
+	T->NeverStream = true;
+	T->UpdateResource();
+	UMaterialInstanceDynamic* B = UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Awan")), this);
+	B->SetTextureParameterValue(TEXT("Pola"), T);
+	TArray<uint8> Atas;
+	Atas.SetNumUninitialized(Awan::SisiLetak * Awan::SisiLetak * 4);
+	ParallelFor(Awan::SisiLetak, [&](int32 Y) { for (int32 X = 0; X < Awan::SisiLetak; X++) FMemory::Memset(&Atas[(Y * Awan::SisiLetak + X) * 4], Awan::Letak(X, Y), 4); });
+	B->SetTextureParameterValue(TEXT("Letak"), BuatTekstur(Awan::SisiLetak, Awan::SisiLetak, Atas.GetData(), false, false));
+	Gumpalan->SetMaterial(B);
+}
+
+// shortcut: petanya 48 km dari satu titik nol, di tepinya letak benda dibulatkan 2,5 mm. Kalau mau lebih lebar, geser titik nolnya ikut jet
+void ADunia::Pulau()
+{
+	const int32 Petak = 1920, Potong = 80, L = Petak + 3; // kotak 25 m, potongan 2 km; satu baris ekstra di tiap tepi untuk arah permukaan
+	const double Kotak = Peta::Lebar / Petak;
+	const auto Xm = [&](int32 I) { return (I - 1) * Kotak - Peta::Lebar / 2; }; // Unreal: y ke kanan (selatan), jadi y peta dibalik
+	TArray<float> H;
+	H.SetNumUninitialized(L * L);
+	ParallelFor(L, [&](int32 B) { for (int32 A = 0; A < L; A++) H[B * L + A] = (float)Peta::Tinggi(Xm(A), -Xm(B)); });
+
+	// kedalaman laut untuk warna air dangkal dan buih di pantai
+	TArray<uint8> Dalam;
+	Dalam.SetNumUninitialized(Petak * Petak * 4);
+	for (int32 B = 0; B < Petak; B++) for (int32 A = 0; A < Petak; A++)
+	{
+		uint8* P = &Dalam[(B * Petak + A) * 4];
+		P[0] = P[1] = P[2] = (uint8)FMath::Clamp(FMath::RoundToInt((H[(B + 1) * L + A + 1] - Peta::DasarLaut) / 70 * 255), 0, 255);
+		P[3] = 255;
+	}
+	UMaterialInstanceDynamic* Air = UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Laut")), this);
+	Air->SetTextureParameterValue(TEXT("Dalam"), BuatTekstur(Petak, Petak, Dalam.GetData(), false, false));
+	Laut->SetMaterial(0, Air);
+
+	UMaterialInterface* Tanah = AmbilBahan(TEXT("M_Pulau"));
+	TArray<int32> Urut;
+	for (int32 B = 0; B < Potong; B++) for (int32 A = 0; A < Potong; A++)
+	{
+		const int32 I = B * (Potong + 1) + A;
+		Urut.Append({I, I + Potong + 1, I + 1, I + 1, I + Potong + 1, I + Potong + 2});
+	}
+	for (int32 PB = 0; PB < Petak / Potong; PB++) for (int32 PA = 0; PA < Petak / Potong; PA++)
+	{
+		TArray<FVector> P, N;
+		TArray<FVector2D> UV;
+		float Puncak = -1000;
+		for (int32 B = 0; B <= Potong; B++) for (int32 A = 0; A <= Potong; A++)
+		{
+			const int32 I = PA * Potong + A + 1, K = PB * Potong + B + 1, Q = K * L + I;
+			P.Add(FVector(A * Kotak, B * Kotak, H[Q]) * 100);
+			N.Add(FVector(H[Q - 1] - H[Q + 1], H[Q - L] - H[Q + L], 2 * Kotak).GetSafeNormal());
+			UV.Add(FVector2D(A, B));
+			Puncak = FMath::Max(Puncak, H[Q]);
+		}
+		if (Puncak < -2) continue; // laut saja
+		UProceduralMeshComponent* M = NewObject<UProceduralMeshComponent>(this);
+		M->SetupAttachment(Akar);
+		M->SetRelativeLocation(FVector(Xm(PA * Potong + 1), Xm(PB * Potong + 1), 0) * 100);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->RegisterComponent();
+		M->CreateMeshSection_LinearColor(0, P, Urut, N, UV, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
+		M->SetMaterial(0, Tanah);
+	}
+}
+
+// Hanggar di pangkalan, dan beberapa kota kecil di dataran dekat pantai
+void ADunia::Bangunan()
+{
+	UHierarchicalInstancedStaticMeshComponent* M = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+	M->SetupAttachment(Akar);
+	M->SetStaticMesh(Kubus);
+	M->SetMaterial(0, AmbilBahan(TEXT("M_Bangunan")));
+	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	M->RegisterComponent();
+	TArray<FTransform> Isi;
+	// x, y peta (m), putaran, lebar, panjang, tinggi
+	const auto Taruh = [&](double X, double Y, float Putar, float A, float B, float T) {
+		const double Z = FMath::Min(Peta::Tinggi(X, Y), FMath::Min(Peta::Tinggi(X + A / 2, Y + B / 2), Peta::Tinggi(X - A / 2, Y - B / 2)));
+		Isi.Add(FTransform(FRotator(0, Putar, 0), FVector((float)X, (float)-Y, (float)Z + T / 2 - 1) * 100, FVector(A, B, T + 2)));
+	};
+	for (int32 I = 0; I < 9; I++) Taruh(-900 + I * 75, 275, 0, 55, 60, 16);
+	for (int32 I = 0; I < 5; I++) Taruh(150 + I * 60, 285, 0, 38, 28, 9);
+	Taruh(60, 270, 0, 10, 10, 34); // menara
+	Taruh(60, 270, 0, 15, 15, 30);
+	FRandomStream Acak(7);
+	const FVector2D Kota[] = {{4600, 1800}, {4600, -3000}, {-2200, 3000}, {-600, -3000}, {-2600, 9400}, {-5400, 18200}, {7800, 10200}, {-17400, -4200}, {14600, 7400}, {-5400, -10200}, {-14600, 3000}, {9400, -3400}};
+	for (const FVector2D& K : Kota)
+	{
+		const float Putar = Acak.FRandRange(0, 90), C = FMath::Cos(FMath::DegreesToRadians(Putar)), S = FMath::Sin(FMath::DegreesToRadians(Putar));
+		for (int32 A = -14; A <= 14; A++) for (int32 B = -14; B <= 14; B++)
+		{
+			const float Jauh = FMath::Sqrt((float)(A * A + B * B)) / 14, U = A * 46.f + (A % 4) * 4, V = B * 38.f;
+			if (Acak.FRand() < .25f + Jauh * .8f) continue;
+			const double X = K.X + U * C - V * S, Y = K.Y + U * S + V * C, H = Peta::Tinggi(X, Y);
+			if (H < 5 || FMath::Abs(Peta::Tinggi(X + 25, Y) - H) > 5 || FMath::Abs(Peta::Tinggi(X, Y + 25) - H) > 5) continue;
+			Taruh(X, Y, -Putar, Acak.FRandRange(13, 30), Acak.FRandRange(11, 24), Acak.FRandRange(5, 9) + FMath::Square(FMath::Max(0.f, 1 - Jauh * 2)) * Acak.FRandRange(0, 45));
+		}
+	}
+	M->bAutoRebuildTreeOnInstanceChanges = false;
+	for (const FTransform& T : Isi) M->AddInstance(T);
+	M->BuildTreeIfOutdated(true, true);
+}

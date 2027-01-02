@@ -1,0 +1,12 @@
+# hasil Unreal dan Visual Studio, dibuat ulang sendiri
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+.vs/
+*.sln
+# dibuat Content/Python/bahan.py
+Content/Bahan/
+# SR-71 tidak boleh disebar
+Model/sr71.glb

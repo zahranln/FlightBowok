@@ -9,8 +9,10 @@ Simulator jet tempur (F-22, F-14, F-15, F-16, F-18, F-35, MiG-29, Su-57, SR-71) 
 - `src/f14.glb`, f16, f18, f35: hasil `python jet/build_lain.py`. `src/f15.glb`, mig29, su57, sr71: hasil `python jet/build_unduhan.py` dari unduhan Sketchfab di `jet/` (tidak ikut di repo). Angka terbangnya di `JETS` di `game.html`; `hg` dan `eye` disalin dari keluaran skrip itu.
 - `src/kokpit.glb`: kokpit semua pesawat, hasil `python jet/build_kokpit.py`. Titik nol = mata pilot. Skrip yang sama (sekitar 2 menit, Linux atau Mac, huruf Liberation Sans atau `HURUF_KOKPIT`) menulis `src/layar.glb`: layar, jam, dan kaca HUD, terpisah supaya bayangan di kokpit tidak menggelapkannya. Isi layarnya digambar `layar()` di `game.html` (kanvas 1536x1024, letak petak harus sama dengan `SEL`).
 - `jet/cat.py`: cat F-22, F-14, F-16, F-18, F-35 (warna 4096, peta timbul, peta kilap), dipakai `build_jet.py` dan `build_lain.py`. Jalankan skrip build satu-satu: tiap pesawat butuh memori besar.
+- `jet/cat_arcade.py`: cat pesawat mode arcade UE4, menulis `arcade/Model/*.glb` dari `src/*.glb`. Bentuknya sama persis (`periksa()`), cuma UV dan gambarnya baru: warna 8192, timbul dan ORM 4096. Sekitar 3 menit dan memori 9,5 GB per pesawat, jadi satu-satu; `UKURAN=4096` untuk coba cepat. Garis panel dan tulisan di `pola_*`, warna di `cat_*`, koordinat meter sama dengan GLB-nya. MiG-29, Su-57, F-15 mempertahankan gambar lamanya (`rawat()`); semua bahannya digabung jadi satu atlas, kecuali yang menyala dan tembus pandang. Kalau `src/*.glb` berubah, jalankan ulang.
 - `jet/sirip.py`: memotong flap, aileron, dan kemudi ekor tegak jadi node sendiri. Dipanggil otomatis di akhir ketiga skrip build; garis engselnya di `S`.
 - `src/medan/`: bentuk tanah Jawa (36 MB PNG), dibaca lewat `medan://` di `src/main.js`. Hasil `node unduh-medan.js`. Tingkatnya harus sama dengan `up()` di `game.html`.
+- `arcade/`: mode arcade di Unreal Engine 4.27 (C++), peta kepulauan karangan sendiri. Lihat bagian Arcade.
 - `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `FlightBowok.html`.
 
 Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
@@ -18,10 +20,19 @@ Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakt
 ## Perintah
 `npm start`, `npm test`, `npm run exe`. Jalankan `npm test` sesudah mengubah fisika.
 
+## Arcade (`arcade/`, UE 4.27)
+- `Fisika.h` = salinan `step()`, `Data.inl` = salinan `JETS`. Sesudah mengubah salah satunya di `game.html`: samakan `Fisika.h`, jalankan `node arcade/data.js`, lalu `node arcade/uji/uji.js` (butuh g++).
+- `Halus.h` (menghaluskan model), `Rinci.h` (nosel baru), `Peta.h` (bentuk pulau), `Awan.h` (pola gumpalan awan), dan `Fisika.h` sengaja tanpa Unreal supaya bisa diuji di cloud. Sisanya hanya bisa dikompilasi di PC yang ada Unreal.
+- Model dibaca langsung dari `arcade/Model/<file>.glb` kalau ada, kalau tidak dari `src/`, lalu dihaluskan waktu dimuat (`Glb.cpp`). Tidak ada import `.uasset`.
+- Bahan (material) ditulis di `Content/Python/bahan.py`, dibuat Unreal sendiri waktu editor dibuka. Cek HLSL-nya: `python3 arcade/uji/bahan.py` (butuh glslang-tools).
+- Main: klik dua kali `arcade/Main.cmd` (merakit, membuat bahan, lalu membuka game; butuh Unreal di `D:\UE_4.27` atau `UE`).
+- Uji di Unreal: `UE4Editor.exe Arcade.uproject -game -uji -RenderOffScreen -nosound -unattended -log`. Gambarnya di `arcade/Saved/Uji`, fps-nya di `arcade/Saved/Logs`.
+- Sumbu: fisika x timur, y utara, z atas (m). Unreal y dibalik dan cm: `KeUnreal()`. GLB ke Unreal: (z, -x, y).
+
 ## Yang gampang bikin salah
 - Vektor pesawat di koordinat ECEF: `f` depan, `u` atas, kiri = `cross(u,f)`. Satuan SI.
 - Node di `jet.glb`: body, stabL, stabR, nozzle, canopy, cockpit, glass, gearUp, gearDown, flameL, flameR. F-14 punya tambahan wingL, wingR; F-16 dan F-35 cuma flameL. Hasil `build_unduhan.py` tidak punya nozzle, canopy, cockpit, glass (semua di body); F-15 dan SR-71 juga tidak punya gearUp. Sirip hasil `sirip.py`: flapL/R, ailL/R, rudL/R (F-16: `rud`; F-16 tanpa flap, F-14 tanpa aileron dan flapnya anak wingL/R, SR-71: elevL/R), sumbu X node = garis engsel. F-22 dan Su-57: nozL/R, dengan flameL/R sebagai anaknya. Hidung ke +Z, atas +Y.
-- Repo ini publik. `src/sr71.glb` dan semua `jet/*.glb` unduhan jangan pernah di-commit: lisensi SR-71 melarang filenya disebar. Hasil `npm run exe` ikut membawa SR-71, jadi jangan dibagikan sebelum `src/sr71.glb` dihapus.
+- Repo ini publik. `src/sr71.glb`, `arcade/Model/sr71.glb`, dan semua `jet/*.glb` unduhan jangan pernah di-commit: lisensi SR-71 melarang filenya disebar. Hasil `npm run exe` ikut membawa SR-71, jadi jangan dibagikan sebelum `src/sr71.glb` dihapus.
 - Tekstur kokpit: satu atlas 4096 berisi 16 petak (`Petak`), ditambah butir cat dari shader `KS` di `game.html`. Alpha warna titik = bahan (1 cat, .75 logam, .5 plastik, .25 tekstur lengkap), merah tekstur ketiga = tulisan yang menyala malam. Di `layar.glb`, uv +2 = layar menyala, +4 = jam bulat yang kena cahaya.
 - Di kamera kokpit, badan pesawat di sekitar pilot dibuang lewat shader `lubang()` (ukurannya `kokpit` di `JETS`, dua angka pertama = `W` dan `zb` di `build_kokpit.py`). Kalau `eye` atau `W` diubah, cek dengan menoleh ke samping: sisa badan asli bisa menonjol.
 - `basePath` di `getModel()` harus beda tiap pesawat. Kalau sama, Cesium menampilkan model pertama terus.

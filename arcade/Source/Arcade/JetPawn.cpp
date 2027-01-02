@@ -216,6 +216,15 @@ void AJetPawn::Gerakkan()
 	const float Lipat = (float)(J.sweep * Fisika::Semua[Nomor].lipat);
 	if (Lipat > 0) { Putaran(TEXT("wingL"), FQuat(FVector(0, 0, 1), -Lipat)); Putaran(TEXT("wingR"), FQuat(FVector(0, 0, 1), Lipat)); }
 
+	// nosel F-22 cuma naik turun, Su-57 juga ke samping dan kiri kanannya beda waktu miring
+	const double Tv = Fisika::Semua[Nomor].tv;
+	const bool b3d = Tv == 1;
+	const auto Nosel = [&](const TCHAR* Nama, double Sisi) {
+		const double B = b3d ? .28 : .22, Naik = Batas(J.q * .6 + (b3d ? Sisi * Batas(J.r * .05, .12) : 0), B), Samping = b3d ? Batas(-J.y * .8, B) : 0;
+		Putaran(Nama, FQuat(FVector(0, 0, 1), (float)-Samping) * FQuat(FVector(0, 1, 0), (float)Naik));
+	};
+	if (Tv > 0) { Nosel(TEXT("nozL"), -1); Nosel(TEXT("nozR"), 1); }
+
 	const auto Tampil = [&](const TCHAR* Nama, bool b) { if (USceneComponent** M = Bagian.Find(Nama)) (*M)->SetVisibility(b); };
 	Tampil(TEXT("gearDown"), J.gearPos > .5);
 	Tampil(TEXT("gearUp"), J.gearPos <= .5);

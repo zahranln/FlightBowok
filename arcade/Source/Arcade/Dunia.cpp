@@ -1,5 +1,6 @@
 #include "Dunia.h"
 #include "Async/ParallelFor.h"
+#include "Awan.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
@@ -10,6 +11,7 @@
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "Engine/VolumeTexture.h"
 #include "Glb.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Peta.h"
@@ -44,10 +46,11 @@ ADunia::ADunia()
 	Udara = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Udara"));
 	Udara->SetupAttachment(Akar);
 
-	Awan = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Awan")); // bahan awannya bawaan Unreal
-	Awan->SetupAttachment(Akar);
-	Awan->LayerBottomAltitude = 1.8f; // km
-	Awan->LayerHeight = 5;
+	Gumpalan = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Awan")); // bahannya M_Awan, dipasang Mendung()
+	Gumpalan->SetupAttachment(Akar);
+	Gumpalan->LayerBottomAltitude = 1.5f; // km
+	Gumpalan->LayerHeight = 4.2f;
+	Gumpalan->ViewSampleCountScale = 1.5f;
 
 	Kabut = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Kabut"));
 	Kabut->SetupAttachment(Akar);
@@ -60,7 +63,7 @@ ADunia::ADunia()
 	Warna->bUnbound = true;
 	FPostProcessSettings& S = Warna->Settings;
 	S.bOverride_BloomIntensity = true; S.BloomIntensity = .8f;
-	S.bOverride_MotionBlurAmount = true; S.MotionBlurAmount = .35f;
+	S.bOverride_MotionBlurAmount = true; S.MotionBlurAmount = .2f;
 	S.bOverride_MotionBlurMax = true; S.MotionBlurMax = 3;
 	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = .6f;
 	S.bOverride_AutoExposureSpeedUp = true; S.AutoExposureSpeedUp = 2;
@@ -82,8 +85,33 @@ ADunia::ADunia()
 void ADunia::BeginPlay()
 {
 	Super::BeginPlay();
+	Mendung();
 	Pulau();
 	Bangunan();
+}
+
+// Pola gumpalan awan 128 x 128 x 128 (Awan.h), dihitung waktu game mulai
+void ADunia::Mendung()
+{
+	const int32 L = Awan::Sisi;
+	UVolumeTexture* T = NewObject<UVolumeTexture>(this, NAME_None, RF_Transient);
+	T->PlatformData = new FTexturePlatformData();
+	T->PlatformData->SizeX = T->PlatformData->SizeY = L;
+	T->PlatformData->SetNumSlices(L);
+	T->PlatformData->PixelFormat = PF_B8G8R8A8;
+	FTexture2DMipMap* M = new FTexture2DMipMap();
+	M->SizeX = M->SizeY = M->SizeZ = L;
+	T->PlatformData->Mips.Add(M);
+	M->BulkData.Lock(LOCK_READ_WRITE);
+	uint8* P = (uint8*)M->BulkData.Realloc((int64)L * L * L * 4);
+	ParallelFor(L, [&](int32 Z) { for (int32 Y = 0; Y < L; Y++) for (int32 X = 0; X < L; X++) Awan::Titik(X, Y, Z, P + ((int64)(Z * L + Y) * L + X) * 4); });
+	M->BulkData.Unlock();
+	T->SRGB = false;
+	T->NeverStream = true;
+	T->UpdateResource();
+	UMaterialInstanceDynamic* B = UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Awan")), this);
+	B->SetTextureParameterValue(TEXT("Pola"), T);
+	Gumpalan->SetMaterial(B);
 }
 
 // shortcut: petanya 48 km dari satu titik nol, di tepinya letak benda dibulatkan 2,5 mm. Kalau mau lebih lebar, geser titik nolnya ikut jet

@@ -137,7 +137,6 @@ void AJetPawn::Mulai(bool bLandasan)
 	Putar = Tunduk = 0;
 	bJatuh = false;
 	Kabar.Empty();
-	SetActorHiddenInGame(false);
 }
 
 Fisika::Kendali AJetPawn::Tombol(APlayerController* PC, float Dt)
@@ -197,10 +196,10 @@ void AJetPawn::Tick(float Dt)
 			if (T == Fisika::Tabrak::Tidak && !bLaut) continue;
 			bJatuh = true;
 			Kabar = FString(bLaut ? TEXT("Masuk laut") : Sebab[(int32)T]) + TEXT(". Tekan R untuk mengulang");
-			SetActorHiddenInGame(true);
 		}
 	}
 	if (bUji) Uji(Dt);
+	SetActorHiddenInGame(bJatuh || Pandangan == 2); // pandangan hidung: layar bersih tanpa badan jet
 	Gerakkan();
 	Kamera(Dt);
 }
@@ -218,7 +217,7 @@ void AJetPawn::Uji(float Dt)
 		{TEXT("peta-atas"), 0, false, 0, .6f, 0, 1, {-9000, -9000, 5500}},
 		{TEXT("rendah-laut"), 4, false, 0, 0, 1, 0, {-9500, -500, 90}},
 		{TEXT("hidung"), 5, false, 0, 0, 0, 2, {-7000, -3500, 900}},
-		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}},
+		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}}, {TEXT("atas-awan"), 5, false, .4f, .12f, 0, 0, {-9000, -9000, 5200}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {9000, 4000, 2500}},
 	};
 	Lama += Dt;
 	if (Adegan >= 0)
@@ -275,7 +274,6 @@ void AJetPawn::Gerakkan()
 	const auto Tampil = [&](const TCHAR* Nama, bool b) { if (USceneComponent** M = Bagian.Find(Nama)) (*M)->SetVisibility(b); };
 	Tampil(TEXT("gearDown"), J.gearPos > .5);
 	Tampil(TEXT("gearUp"), J.gearPos <= .5);
-	for (const TCHAR* N : {TEXT("canopy"), TEXT("cockpit"), TEXT("glass")}) Tampil(N, Pandangan != 2);
 	const float Ab = (float)J.ab, Goyang = Ab * (.9f + .07f * FMath::Sin(Umur * 50) + .06f * FMath::FRand());
 	for (const TCHAR* N : {TEXT("flameL"), TEXT("flameR")})
 	{

@@ -1,5 +1,6 @@
 // Dipanggil uji.js. Dengan argumen: uji Halus.h, Rinci.h, dan Peta.h. Tanpa argumen: masukan per baris: J <nomor pesawat> <x y z V gear ground> lalu C <detik> <7 kendali> <roda>. Keluaran: keadaan jet tiap detik
 #include "../Source/Arcade/Peta.h"
+#include "../Source/Arcade/Awan.h"
 #include "../Source/Arcade/Rinci.h"
 #include <cstdio>
 using namespace Fisika;
@@ -52,6 +53,22 @@ static bool UjiBan()
 	if (!b) std::printf("ban salah: %zu dari %zu\n", K.size(), n);
 	return b;
 }
+// Pola awan: bersambung di tepinya, dan isinya tidak rata
+static bool UjiAwan()
+{
+	double pinggir = 0, dalam = 0, rata = 0, kuadrat = 0; int n = 0; const int L = Awan::Sisi;
+	const auto r = [](int x, int y, int z) { uint8_t p[4]; Awan::Titik(x, y, z, p); return (double)p[2]; };
+	for (int a = 0; a < L; a += 5) for (int b = 0; b < L; b += 5)
+	{
+		pinggir = std::max({pinggir, std::abs(r(0, a, b) - r(L - 1, a, b)), std::abs(r(a, 0, b) - r(a, L - 1, b)), std::abs(r(a, b, 0) - r(a, b, L - 1))});
+		dalam = std::max({dalam, std::abs(r(60, a, b) - r(61, a, b)), std::abs(r(a, 60, b) - r(a, 61, b)), std::abs(r(a, b, 60) - r(a, b, 61))});
+		const double v = r(a, b, 33); rata += v; kuadrat += v * v; n++;
+	}
+	rata /= n; const double sebar = std::sqrt(kuadrat / n - rata * rata);
+	const bool b = pinggir < dalam * 1.5 + 2 && rata > 90 && rata < 190 && sebar > 20;
+	if (!b) std::printf("pola awan salah: tepi %g, dalam %g, rata %g, sebar %g\n", pinggir, dalam, rata, sebar);
+	return b;
+}
 // Landasan rata, laut di tepi peta, dan tanahnya tidak meloncat
 static bool UjiPeta()
 {
@@ -67,7 +84,7 @@ static bool UjiPeta()
 }
 int main(int banyak, char**)
 {
-	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiPeta() ? 0 : 1;
+	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiAwan() && UjiPeta() ? 0 : 1;
 	char k; const Pesawat* P = nullptr; Jet j;
 	while (std::scanf(" %c", &k) == 1)
 	{

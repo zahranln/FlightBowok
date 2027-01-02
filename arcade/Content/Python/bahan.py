@@ -10,6 +10,7 @@ MEL = unreal.MaterialEditingLibrary
 MP = unreal.MaterialProperty
 JALUR = '/Game/Bahan'
 PUTIH = '/Engine/EngineResources/WhiteSquareTexture'
+POLA = '/Engine/EngineSky/VolumetricClouds/T_VolumeNoiseShape64'  # cuma pengisi, diganti Dunia.cpp dengan pola di Awan.h
 
 # Bising halus 0..1 dan jumlah beberapa lapisnya. Ditaruh di struct karena node Custom tidak boleh berisi fungsi lepas
 BISING = '''
@@ -21,15 +22,15 @@ struct FB {
 '''
 
 # ---------- air laut
-# Arah permukaan: 16 ombak dari 200 m sampai 50 cm. Ombak yang lebih kecil dari beberapa piksel dihilangkan supaya tidak berkedip
+# Arah permukaan: 16 ombak dari 120 m sampai 60 cm, yang panjang landai supaya lautnya tidak seperti plastik. Ombak yang lebih kecil dari beberapa piksel dihilangkan supaya tidak berkedip
 LAUT_ARAH = BISING + '''
 float2 p=WP.xy/100; float jauh=length(WP-KP)/100, piksel=max(length(fwidth(p)),.0001);
-float2 g=0; float angin=.55+.9*B.banyak(p/2300), l=210;
-p+=(float2(B.banyak(p/520),B.banyak(p/520+31))-.5)*420; // dibelokkan supaya ombaknya tidak berbaris rapi dari atas
+float2 g=0; float angin=.55+.9*B.banyak(p/2300), l=120;
+p+=(float2(B.banyak(p/1100),B.banyak(p/1100+31))-.5)*260; // dibelokkan supaya ombaknya tidak berbaris rapi dari atas
 for(int i=0;i<16;i++){
-  float a=.6+sin(i*2.399)*1.25, k=6.2832/l; float2 d=float2(cos(a),sin(a));
-  g+=d*cos(k*dot(p,d)+sqrt(9.81*k)*T+i*1.7)*.05*saturate(l/(5*piksel)-.4)*(.4+1.2*B.satu(p/(l*3)+i*5.3));
-  l*=.69;
+  float a=.6+sin(i*2.399)*1.55, k=6.2832/l; float2 d=float2(cos(a),sin(a));
+  g+=d*cos(k*dot(p,d)+sqrt(9.81*k)*T+i*1.7)*lerp(.014,.055,saturate(i/8.))*saturate(l/(5*piksel)-.4)*(.4+1.2*B.satu(p/(l*3)+i*5.3));
+  l*=.70;
 }
 g*=angin*lerp(1,.45,saturate(jauh/9000));
 return normalize(float3(-g,1));
@@ -43,10 +44,11 @@ c=lerp(c,float3(.30,.34,.26),smoothstep(.94,1.,d)*.6);
 c*=.85+.3*B.banyak(p/700);
 float ombak=sin((d*55)+T*.7+B.satu(p/60)*5), pinggir=smoothstep(.9,.985,d);
 float buih=pinggir*smoothstep(.35,.95,ombak*.5+.5)*B.banyak(p/5+T*.15)*1.5;
-float topi=smoothstep(.74,.80,B.banyak(p/float2(9,5)+T*.25))*smoothstep(.5,.75,B.banyak(p/900))*saturate(1-jauh/3500)*.5;
+float topi=smoothstep(.74,.80,B.banyak(p/float2(9,5)+T*.25))*smoothstep(.5,.75,B.banyak(p/900))*saturate(1-jauh/2500)*.4;
 return lerp(c,float3(.75,.8,.8),saturate(buih+topi));
 '''
-LAUT_KASAR = 'return lerp(.06,.24,saturate(length(WP-KP)/100/12000));'
+# ombak yang terlalu kecil untuk digambar jadi kilau yang melebar
+LAUT_KASAR = 'return lerp(.09,.30,saturate(length(WP-KP)/100/7000));'
 
 # ---------- tanah pulau: pasir, hutan, rumput, batu, dan landasan pangkalan
 PULAU_WARNA = BISING + '''
@@ -106,6 +108,25 @@ float kotak=pow(.5+.5*cos(t*6.2832*7),6)*pow(1-t,1.3)*smoothstep(.02,.09,t);
 float3 c=lerp(float3(.35,.5,1),float3(1,.32,.07),saturate(t*1.8));
 float kedip=.9+.1*sin(T*90+t*40);
 return (c*pow(1-t,1.6)*.55+float3(1,.78,.6)*kotak*1.6)*tepi*kedip*Kuat*22;
+'''
+
+# ---------- awan: gumpalan besar berdasar rata, dengan langit kosong di antaranya supaya pulaunya tetap kelihatan dari atas
+# Kasar: letak dan tinggi awan (murah, menentukan bagian langit yang dilewati). H: 0 dasar lapisan, 1 puncaknya
+AWAN_KASAR = BISING + '''
+float2 p=WP.xy/100+T*float2(14,5);
+p+=(float2(B.banyak(p/6000+9),B.banyak(p/6000+40))-.5)*3600;
+float c=B.banyak(p/15000)*.58+B.satu(p/3600)*.30+B.satu(p/1300+7)*.12;
+float a=smoothstep(.455,.69,c), puncak=lerp(.12,1,a);
+return float3(saturate(a*3)*smoothstep(0,.04,H)*smoothstep(puncak,puncak*.35,H),a,0);
+'''
+# Isi: gumpalan dari pola 3D (Awan.h), ditipiskan lagi oleh rincian yang makin kecil di dekat kamera
+AWAN_ISI = '''
+float3 x=WP/100+T*float3(14,5,0); float jauh=length(WP-KP)/100;
+float d=saturate((Texture3DSampleLevel(Pola,PolaSampler,x/3900,0).r*.9+.1-(1-K.x))/max(K.x,.01));
+float r=Texture3DSampleLevel(Pola,PolaSampler,x/830,0).g;
+if(jauh<9000) r=lerp(r,Texture3DSampleLevel(Pola,PolaSampler,x/210,0).g,.35*saturate(2-jauh/4500));
+d=saturate((d-(1-r)*.42)/.58);
+return saturate(d*2.5)*(.35+.65*H)*Tebal;
 '''
 
 # glTF: hijau ke atas. Unreal: hijau ke bawah
@@ -222,6 +243,20 @@ def api(versi):
     b.selesai(versi)
 
 
+def awan(versi):
+    b = Bahan('M_Awan', material_domain=unreal.MaterialDomain.MD_VOLUME, blend_mode=unreal.BlendMode.BLEND_ADDITIVE)
+    wp, t, letak = b.node('WorldPosition'), b.node('Time'), b.node('CloudSampleAttribute')
+    kasar = b.hlsl(AWAN_KASAR, {'WP': wp, 'T': t, 'H': (letak, 'NormAltitudeInLayer')})
+    luar = b.node('VolumetricAdvancedMaterialOutput', const_phase_g=.62, const_phase_g2=-.25, const_phase_blend=.4, multi_scattering_approximation_octave_count=2,
+                  const_multi_scattering_contribution=.6, const_multi_scattering_occlusion=.35, const_multi_scattering_eccentricity=.5, ground_contribution=True, gray_scale_material=True)
+    b.sambung(kasar, '', luar, 'ConservativeDensity')
+    pola = b.node('TextureObjectParameter', parameter_name='Pola', texture=unreal.load_asset(POLA), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    isi = b.hlsl(AWAN_ISI, {'WP': wp, 'KP': b.node('CameraPositionWS'), 'T': t, 'H': (letak, 'NormAltitudeInLayer'), 'K': (b.node('VolumetricAdvancedMaterialInput'), 'ConservativeDensity'), 'Pola': pola, 'Tebal': b.angka('Tebal', .06)}, 1)
+    b.keluar(isi, '', MP.MP_SUBSURFACE_COLOR)
+    b.keluar(b.angka('Putih', 1), '', MP.MP_BASE_COLOR)
+    b.selesai(versi)
+
+
 def alam(versi):
     b = Bahan('M_Laut', tangent_space_normal=False)
     wp, kp, t = b.node('WorldPosition'), b.node('CameraPositionWS'), b.node('Time')
@@ -256,6 +291,7 @@ def buat():
     nosel(versi)
     kaca(versi)
     api(versi)
+    awan(versi)
     alam(versi)
     unreal.log('FlightBowok: semua bahan jadi')
 

@@ -82,6 +82,9 @@ ca=lerp(ca,float3(.55,.38,.03),kuning*.8);
 #undef KOTAK
 return lerp(c,ca,aspal);
 '''
+# Saringan cahaya matahari: bayangan gunung di pulau, laut, bangunan, dan jet. Teduh: di bawah ketinggian ini (m) mataharinya tertutup (Dunia.cpp, Peta::Bayangan)
+BAYANGAN = 'return saturate((WP.z/100-Teduh)/18+1).xxx;'
+
 PULAU_ARAH = BISING + '''
 float2 p=WP.xy/100; float px=max(length(fwidth(p)),.0001), datar=step(abs(WP.z/100-14),.05);
 float2 g=0; float l=90, t=9;
@@ -282,6 +285,12 @@ def alam(versi):
     b.keluar(b.hlsl(PULAU_ARAH, {'WP': wp, 'N': n}), '', MP.MP_NORMAL)
     b.keluar(b.angka('Kasar', .9), '', MP.MP_ROUGHNESS)
     b.keluar(b.angka('Kilau', .2), '', MP.MP_SPECULAR)
+    b.selesai(versi)
+
+    b = Bahan('M_Bayangan', material_domain=unreal.MaterialDomain.MD_LIGHT_FUNCTION)
+    wp = b.node('WorldPosition')
+    teduh = b.gambar('Teduh', b.hlsl('return (WP.xy/2500+961.5)/1923;', {'WP': wp}, 2))  # 1923 titik tiap 25 m, sama dengan L di Dunia.cpp
+    b.keluar(b.hlsl(BAYANGAN, {'WP': wp, 'Teduh': (teduh, 'R')}), '', MP.MP_EMISSIVE_COLOR)
     b.selesai(versi)
 
     b = Bahan('M_Bangunan')

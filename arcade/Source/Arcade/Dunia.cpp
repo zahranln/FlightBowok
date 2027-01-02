@@ -28,8 +28,9 @@ ADunia::ADunia()
 	Matahari = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Matahari"));
 	Matahari->SetupAttachment(Akar);
 	Matahari->SetMobility(EComponentMobility::Movable);
-	Matahari->SetRelativeRotation(FRotator(-32, 145, 0));
+	Matahari->SetRelativeRotation(FRotator(-19, 145, 0)); // sore cerah: cahayanya hangat dan bayangannya panjang
 	Matahari->Intensity = 10;
+	Matahari->LightColor = FColor(255, 246, 234);
 	Matahari->LightSourceAngle = .53f;
 	Matahari->SetAtmosphereSunLight(true);
 	Matahari->DynamicShadowDistanceMovableLight = 300000; // 3 km
@@ -40,11 +41,14 @@ ADunia::ADunia()
 	Matahari->CloudShadowExtent = 40;
 	Matahari->bEnableLightShaftBloom = true;
 	Matahari->BloomScale = .08f;
+	Matahari->LightFunctionFadeDistance = 100000000; // bayangan gunung (M_Bayangan) sampai cakrawala
 
 	CahayaLangit = CreateDefaultSubobject<USkyLightComponent>(TEXT("CahayaLangit"));
 	CahayaLangit->SetupAttachment(Akar);
 	CahayaLangit->SetMobility(EComponentMobility::Movable);
 	CahayaLangit->bRealTimeCapture = true; // pantulan di badan jet ikut langit dan awan
+	CahayaLangit->bLowerHemisphereIsBlack = true; // artinya: belahan bawah memakai warna di bawah ini, pantulan laut ke perut jet
+	CahayaLangit->LowerHemisphereColor = FLinearColor(.13f, .19f, .23f);
 
 	Udara = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Udara"));
 	Udara->SetupAttachment(Akar);
@@ -61,7 +65,11 @@ ADunia::ADunia()
 	Kabut->SetupAttachment(Akar);
 	Kabut->FogDensity = .004f;
 	Kabut->FogHeightFalloff = .04f;
-	Kabut->FogInscatteringColor = Kabut->DirectionalInscatteringColor = FLinearColor::Black; // warnanya dari langit
+	Kabut->SecondFogData.FogDensity = .0003f; // kabut tipis dan tinggi: cakrawala menyatu dengan langit, dari atas pun
+	Kabut->SecondFogData.FogHeightFalloff = .006f;
+	Kabut->FogInscatteringColor = FLinearColor(.035f, .05f, .065f); // ditambahkan ke warna langit: pucat seperti cakrawalanya
+	Kabut->DirectionalInscatteringColor = FLinearColor(.16f, .085f, .035f); // keemasan di arah matahari
+	Kabut->DirectionalInscatteringExponent = 16;
 
 	Warna = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Warna"));
 	Warna->SetupAttachment(Akar);
@@ -73,8 +81,11 @@ ADunia::ADunia()
 	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = .3f;
 	S.bOverride_AutoExposureSpeedUp = true; S.AutoExposureSpeedUp = 2;
 	S.bOverride_VignetteIntensity = true; S.VignetteIntensity = .3f;
-	S.bOverride_ColorSaturation = true; S.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1);
+	S.bOverride_ColorSaturation = true; S.ColorSaturation = FVector4(1.2f, 1.2f, 1.2f, 1);
 	S.bOverride_ColorContrast = true; S.ColorContrast = FVector4(1.05f, 1.05f, 1.05f, 1);
+	// bayangan agak biru, yang terang agak hangat
+	S.bOverride_ColorGainShadows = true; S.ColorGainShadows = FVector4(.94f, 1, 1.08f, 1);
+	S.bOverride_ColorGainHighlights = true; S.ColorGainHighlights = FVector4(1.04f, 1, .94f, 1);
 	S.bOverride_ScreenSpaceReflectionIntensity = true; S.ScreenSpaceReflectionIntensity = 100;
 	S.bOverride_ScreenSpaceReflectionQuality = true; S.ScreenSpaceReflectionQuality = 60;
 
@@ -134,6 +145,21 @@ void ADunia::Pulau()
 	H.SetNumUninitialized(L * L);
 	ParallelFor(L, [&](int32 B) { for (int32 A = 0; A < L; A++) H[B * L + A] = (float)Peta::Tinggi(Xm(A), -Xm(B)); });
 
+	// Mataharinya diam, jadi bayangan gunung cukup dihitung sekali di sini: lebih ringan dari peta bayangan Unreal dan sampai ke pulau terjauh
+	const FVector Sinar = Matahari->GetForwardVector();
+	const double Datar = FMath::Sqrt(Sinar.X * Sinar.X + Sinar.Y * Sinar.Y);
+	const std::vector<float> Teduh = Peta::Bayangan(H.GetData(), L, Kotak, -Sinar.X / Datar, -Sinar.Y / Datar, -Sinar.Z / Datar);
+	UTexture2D* T = UTexture2D::CreateTransient(L, L, PF_R16F);
+	FFloat16* Isi = (FFloat16*)T->PlatformData->Mips[0].BulkData.Lock(LOCK_READ_WRITE);
+	for (int32 I = 0; I < L * L; I++) Isi[I] = Teduh[I];
+	T->PlatformData->Mips[0].BulkData.Unlock();
+	T->SRGB = false;
+	T->AddressX = T->AddressY = TA_Clamp;
+	T->UpdateResource();
+	UMaterialInstanceDynamic* Saring = UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Bayangan")), this);
+	Saring->SetTextureParameterValue(TEXT("Teduh"), T);
+	Matahari->SetLightFunctionMaterial(Saring);
+
 	// kedalaman laut untuk warna air dangkal dan buih di pantai
 	TArray<uint8> Dalam;
 	Dalam.SetNumUninitialized(Petak * Petak * 4);
@@ -184,6 +210,7 @@ void ADunia::Pulau()
 			M->SetupAttachment(Akar);
 			M->SetRelativeLocation(FVector(Xm(I0), Xm(K0), 0) * 100);
 			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			M->SetCastShadow(false); // bayangannya dari M_Bayangan
 			if (bJauh) M->MinDrawDistance = Batas - 6000; // bertumpuk 60 m supaya tidak pernah ada saat kosong
 			else M->SetCullDistance(Batas);
 			M->RegisterComponent();

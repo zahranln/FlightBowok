@@ -1,5 +1,6 @@
 #include "JetPawn.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -96,6 +97,8 @@ void AJetPawn::Pilih(int32 N)
 	FGlb G;
 	if (!AdaGlb(File) || !MuatGlb(File, this, G)) { Kabar = FString::Printf(TEXT("Model %s tidak ada"), *File); return; }
 	for (const auto& B : Bagian) if (B.Value) B.Value->DestroyComponent();
+	for (UPointLightComponent* S : Sinar) S->DestroyComponent();
+	Sinar.Reset();
 	Bagian.Reset();
 	Asal.Reset();
 	Panas.Reset();
@@ -132,6 +135,16 @@ void AJetPawn::Pilih(int32 N)
 			M->SetCastShadow(false);
 			Api.Add(UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Api")), this));
 			M->SetMaterial(0, Api.Last());
+			UPointLightComponent* S = NewObject<UPointLightComponent>(this);
+			S->SetupAttachment(M);
+			S->SetRelativeLocation(FVector(-.3f * L, 0, 0));
+			S->SetCastShadows(false);
+			S->IntensityUnits = ELightUnits::Candelas;
+			S->AttenuationRadius = 1500;
+			S->SpecularScale = .3f;
+			S->LightColor = FColor(255, 150, 80);
+			S->RegisterComponent();
+			Sinar.Add(S);
 		}
 		else for (int32 K = 0; K < O.Bagian.Num(); K++)
 		{
@@ -315,7 +328,10 @@ void AJetPawn::Uji(float Dt)
 	}
 	Lama = Waktu = CpuGame = CpuGambar = Gpu = 0;
 	Gambar = 0;
-	if (++Adegan >= UE_ARRAY_COUNT(Semua)) { FPlatformMisc::RequestExit(false); Adegan = 0; return; }
+	FString Cuma; // -adegan=f15+menu: cuma adegan itu
+	FParse::Value(FCommandLine::Get(), TEXT("adegan="), Cuma);
+	do Adegan++; while (Adegan < UE_ARRAY_COUNT(Semua) && !Cuma.IsEmpty() && !(TEXT("+") + Cuma + TEXT("+")).Contains(FString(TEXT("+")) + Semua[Adegan].Nama + TEXT("+")));
+	if (Adegan >= UE_ARRAY_COUNT(Semua)) { FPlatformMisc::RequestExit(false); Adegan = 0; return; }
 	const FAdegan& A = Semua[Adegan];
 	if (A.Jet != Nomor) Pilih(A.Jet);
 	Mulai(A.bLandasan);
@@ -364,6 +380,7 @@ void AJetPawn::Gerakkan()
 		if (USceneComponent** M = Bagian.Find(N)) (*M)->SetRelativeScale3D(FVector(FMath::Max(.05f, Goyang), .7f + .3f * Ab, .7f + .3f * Ab));
 	}
 	for (UMaterialInstanceDynamic* M : Api) { M->SetScalarParameterValue(TEXT("Kuat"), Goyang); M->SetVectorParameterValue(TEXT("Sumbu"), FLinearColor(GetActorForwardVector())); }
+	for (UPointLightComponent* S : Sinar) { S->SetVisibility(Ab > .04f); S->SetIntensity(60 * Goyang); }
 	for (UMaterialInstanceDynamic* M : Panas) M->SetScalarParameterValue(TEXT("Nyala"), Goyang + .04f * (float)J.thr);
 }
 

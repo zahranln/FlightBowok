@@ -42,6 +42,7 @@ private:
 	UPROPERTY() TMap<FName, class USceneComponent*> Bagian;
 	UPROPERTY() TArray<class UMaterialInstanceDynamic*> Panas; // bagian nosel yang menyala waktu afterburner
 	UPROPERTY() TArray<class UMaterialInstanceDynamic*> Api;
+	UPROPERTY() TArray<class UPointLightComponent*> Sinar; // cahaya api afterburner di ekor jet dan landasan
 	TMap<FName, FTransform> Asal;
 	int32 Nomor = 0, Pandangan = 0;
 	bool bJatuh = false;

@@ -1,7 +1,9 @@
 #include "ArcadeHUD.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "GameFramework/PlayerController.h"
 #include "JetPawn.h"
 
 // Rata: 0 kiri, .5 tengah, 1 kanan
@@ -50,6 +52,22 @@ void AArcadeHUD::DrawHUD()
 		return Q.Z > 0;
 	};
 	FVector2D A, B;
+	if (P->Tukik > .02 && PlayerOwner && PlayerOwner->PlayerCameraManager)
+	{
+		// garis angin waktu menukik: butir udara yang diam di dunia, diulang tiap 60 m di sekitar kamera
+		const FVector Mata = PlayerOwner->PlayerCameraManager->GetCameraLocation(), Ekor = P->KeUnreal(J.v) * .02f;
+		const float Kotak = 6000;
+		FRandomStream Acak(7);
+		for (int32 I = 0; I < 90; I++)
+		{
+			const FVector T = FVector(Acak.GetFraction(), Acak.GetFraction(), Acak.GetFraction()) - Mata / Kotak;
+			const FVector C = FVector(FMath::Frac(T.X) - .5f, FMath::Frac(T.Y) - .5f, FMath::Frac(T.Z) - .5f) * Kotak;
+			const float Jarak = C.Size(), Terang = (float)P->Tukik * .4f * FMath::Clamp((Jarak - 500) / 500, 0.f, 1.f) * FMath::Clamp(2 - Jarak / 1500, 0.f, 1.f);
+			if (Terang < .02f) continue;
+			const FVector Q = Project(Mata + C), R = Project(Mata + C + Ekor);
+			if (Q.Z > 0 && R.Z > 0) DrawLine(Q.X, Q.Y, R.X, R.Y, FLinearColor(1, 1, 1, Terang), 1.5f * S);
+		}
+	}
 	if (Layar(J.f, A)) { Garis(A.X - 12 * S, A.Y, A.X - 4 * S, A.Y, Hijau, 2 * S); Garis(A.X + 4 * S, A.Y, A.X + 12 * S, A.Y, Hijau, 2 * S); Garis(A.X, A.Y + 4 * S, A.X, A.Y + 12 * S, Hijau, 2 * S); }
 	if (J.V > 20 && Layar(Fisika::Norm(J.v), A))
 		for (int32 I = 0; I < 16; I++)

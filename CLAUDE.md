@@ -31,6 +31,7 @@ Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakt
 - Fps dibatasi 60 supaya kipas laptop pelan, juga waktu uji; pilihan tanpa batas ada di menu Esc (`Menu()` di `JetPawn.cpp`). `-tanpabatas` hanya kalau pemilik mengizinkan uji yang berisik.
 - Bagian yang digerakkan tiap gambar: isi ulang letak dan putarannya sekaligus (`SetRelativeLocationAndRotation`). `SetRelativeRotation` saja menumpuk sisa pembulatan sampai bagiannya lepas. `-uji` mencatatnya sebagai `sirip bergeser`.
 - Stall (`j.goyang` di `step()` dan `Fisika.h`, 0 sampai 1, .5 = mulai stall): hidung jatuh mengikuti arah terbang (`jatuh`), sayap oleng, badan dan kamera bergetar. Permintaan pemilik. `uji.js` memeriksa hidungnya, adegan uji `stall` memeriksa olengnya.
+- Menukik: hidung turun .8 kali kecepatan naiknya (`gmax*.8`, permintaan pemilik). Di arcade ditambah `Tukik` (pandangan melebar, garis angin) dan `Ringan` (kamera tertinggal di atas) di `Kamera()`.
 - Kamera arcade: stik kanan atau mouse ke atas = kamera naik (pandangan hidung: melihat ke atas), diam di arah terakhir, kembali lurus cuma lewat tekan stik kanan atau P. Ini permintaan pemilik. Adegan uji `kamera` memeriksanya; `GAGAL` di log berarti rusak.
 - Sumbu: fisika x timur, y utara, z atas (m). Unreal y dibalik dan cm: `KeUnreal()`. GLB ke Unreal: (z, -x, y).
 

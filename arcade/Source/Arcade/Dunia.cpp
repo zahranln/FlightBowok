@@ -142,33 +142,41 @@ void ADunia::Pulau()
 	Laut->SetMaterial(0, Air);
 
 	UMaterialInterface* Tanah = AmbilBahan(TEXT("M_Pulau"));
-	TArray<int32> Urut;
-	for (int32 B = 0; B < Potong; B++) for (int32 A = 0; A < Potong; A++)
-	{
-		const int32 I = B * (Potong + 1) + A;
-		Urut.Append({I, I + Potong + 1, I + 1, I + 1, I + Potong + 1, I + Potong + 2});
-	}
+	// makin jauh makin jarang titiknya: 25 m sampai jarak 8 km, 50 m sampai 18 km, lalu 100 m. Jaraknya ke tengah potongan
+	static const int32 Langkah[] = {1, 2, 4};
+	static const float Sampai[] = {0, 800000, 1800000, 0}; // cm, 0 = tanpa batas
 	for (int32 PB = 0; PB < Petak / Potong; PB++) for (int32 PA = 0; PA < Petak / Potong; PA++)
 	{
-		TArray<FVector> P, N;
-		TArray<FVector2D> UV;
+		const int32 I0 = PA * Potong + 1, K0 = PB * Potong + 1;
 		float Puncak = -1000;
-		for (int32 B = 0; B <= Potong; B++) for (int32 A = 0; A <= Potong; A++)
-		{
-			const int32 I = PA * Potong + A + 1, K = PB * Potong + B + 1, Q = K * L + I;
-			P.Add(FVector(A * Kotak, B * Kotak, H[Q]) * 100);
-			N.Add(FVector(H[Q - 1] - H[Q + 1], H[Q - L] - H[Q + L], 2 * Kotak).GetSafeNormal());
-			UV.Add(FVector2D(A, B));
-			Puncak = FMath::Max(Puncak, H[Q]);
-		}
+		for (int32 B = 0; B <= Potong; B++) for (int32 A = 0; A <= Potong; A++) Puncak = FMath::Max(Puncak, H[(K0 + B) * L + I0 + A]);
 		if (Puncak < -2) continue; // laut saja
-		UProceduralMeshComponent* M = NewObject<UProceduralMeshComponent>(this);
-		M->SetupAttachment(Akar);
-		M->SetRelativeLocation(FVector(Xm(PA * Potong + 1), Xm(PB * Potong + 1), 0) * 100);
-		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		M->RegisterComponent();
-		M->CreateMeshSection_LinearColor(0, P, Urut, N, UV, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
-		M->SetMaterial(0, Tanah);
+		for (int32 T = 0; T < 3; T++)
+		{
+			const int32 S = Langkah[T], R = Potong / S + 3; // satu baris ekstra di tiap tepi
+			TArray<FVector> P, N;
+			TArray<FVector2D> UV;
+			TArray<int32> Urut;
+			for (int32 B = 0; B < R; B++) for (int32 A = 0; A < R; A++)
+			{
+				const int32 X = FMath::Clamp(A - 1, 0, R - 3) * S, Y = FMath::Clamp(B - 1, 0, R - 3) * S, Q = (K0 + Y) * L + I0 + X;
+				const bool bTepi = A == 0 || B == 0 || A == R - 1 || B == R - 1; // tirai ke bawah, menutup celah antara potongan rapat dan jarang
+				P.Add(FVector(X * Kotak, Y * Kotak, H[Q] - (bTepi ? 60 : 0)) * 100);
+				N.Add(FVector(H[Q - 1] - H[Q + 1], H[Q - L] - H[Q + L], 2 * Kotak).GetSafeNormal());
+				UV.Add(FVector2D(X, Y));
+				const int32 I = B * R + A;
+				if (A < R - 1 && B < R - 1) Urut.Append({I, I + R, I + 1, I + 1, I + R, I + R + 1});
+			}
+			UProceduralMeshComponent* M = NewObject<UProceduralMeshComponent>(this);
+			M->SetupAttachment(Akar);
+			M->SetRelativeLocation(FVector(Xm(I0), Xm(K0), 0) * 100);
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			M->MinDrawDistance = FMath::Max(0.f, Sampai[T] - 6000); // bertumpuk 60 m supaya tidak pernah ada saat kosong
+			M->SetCullDistance(Sampai[T + 1]);
+			M->RegisterComponent();
+			M->CreateMeshSection_LinearColor(0, P, Urut, N, UV, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
+			M->SetMaterial(0, Tanah);
+		}
 	}
 }
 

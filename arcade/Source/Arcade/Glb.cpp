@@ -256,6 +256,10 @@ bool MuatGlb(const FString& File, UObject* Pemilik, FGlb& Hasil)
 		}
 	}
 	const std::string Nama = TCHAR_TO_UTF8(*File);
+	// model yang segitiganya sudah rapat (F-15) cukup dibagi dua: dibagi empat jadi 1,8 juta segitiga tanpa beda yang kelihatan
+	int32 Rapat = 0;
+	for (const FKerja& Q : Kerja) if (B.Akses.IsValidIndex(Q.Urut)) Rapat += B.Akses[Q.Urut].Banyak / 3;
+	const int32 Bagi = Rapat > 150000 ? 2 : 4;
 	TArray<FGlbBagian> Ban;
 	Ban.SetNum(Kerja.Num());
 	ParallelFor(Kerja.Num(), [&](int32 W) {
@@ -285,7 +289,7 @@ bool MuatGlb(const FString& File, UObject* Pemilik, FGlb& Hasil)
 			if (bBenar && !(bBadan && Rinci::Dibuang(Nama.c_str(), T))) S.push_back(T);
 		}
 		if (!bUV && NamaNode == TEXT("gearDown")) { Ban[W].Bahan = -2 - Rinci::Karet; Susun(Halus::Haluskan(Rinci::Ban(S)), Ban[W]); }
-		Susun(bApi ? S : Halus::Haluskan(std::move(S)), O);
+		Susun(bApi ? S : Halus::Haluskan(std::move(S), 34, Bagi), O);
 	});
 	for (int32 W = 0; W < Kerja.Num(); W++) if (Ban[W].I.Num()) Hasil.Node[Kerja[W].Node].Bagian.Add(MoveTemp(Ban[W]));
 	// nosel baru jadi satu node sendiri

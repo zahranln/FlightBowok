@@ -155,7 +155,7 @@ inline std::vector<Segitiga> Ban(std::vector<Segitiga>& S)
 		const Kotak& k = K[akar(Milik[i])];
 		const Vek u = k.b - k.a, c = (k.a + k.b) * .5;
 		bool ban = u.y > .4 && std::abs(u.y - u.z) < .03 && u.x < u.y * .7 && k.a.y < tanah + .12;
-		for (const Titik& q : S[i]) ban = ban && std::hypot(q.p.y - c.y, q.p.z - c.z) > u.y * .31;
+		for (const Titik& q : S[i]) ban = ban && std::hypot(q.p.y - c.y, q.p.z - c.z) > u.y * .275;
 		(ban ? Karet : Sisa).push_back(S[i]);
 	}
 	S = std::move(Sisa);

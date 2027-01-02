@@ -26,7 +26,7 @@ Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakt
 - Model dibaca langsung dari `arcade/Model/<file>.glb` kalau ada, kalau tidak dari `src/`, lalu dihaluskan waktu dimuat (`Glb.cpp`). Tidak ada import `.uasset`.
 - Bahan (material) ditulis di `Content/Python/bahan.py`, dibuat Unreal sendiri waktu editor dibuka. Cek HLSL-nya: `python3 arcade/uji/bahan.py` (butuh glslang-tools).
 - Main: klik dua kali `arcade/Main.cmd` (merakit, membuat bahan, lalu membuka game; butuh Unreal di `D:\UE_4.27` atau `UE`).
-- Uji di Unreal: `UE4Editor.exe Arcade.uproject -game -uji -RenderOffScreen -nosound -unattended -log`. Gambarnya di `arcade/Saved/Uji`, fps dan waktu GPU/CPU-nya di `arcade/Saved/Logs`. Tambah `-rinci` untuk waktu GPU tiap tahap.
+- Uji di Unreal: `UE4Editor.exe Arcade.uproject -game -uji -RenderOffScreen -nosound -unattended -log`. Gambarnya di `arcade/Saved/Uji`, fps dan waktu GPU/CPU-nya di `arcade/Saved/Logs`. Tambah `-rinci` untuk waktu GPU tiap tahap; pakai itu untuk membandingkan, karena waktu GPU di baris `LogUji` mentok 16,7 ms waktu fps dibatasi.
 - Fps dibatasi 60 supaya kipas laptop pelan, juga waktu uji; tombol P untuk tanpa batas (`BatasFps()`). `-tanpabatas` hanya kalau pemilik mengizinkan uji yang berisik.
 - Bagian yang digerakkan tiap gambar: isi ulang letak dan putarannya sekaligus (`SetRelativeLocationAndRotation`). `SetRelativeRotation` saja menumpuk sisa pembulatan sampai bagiannya lepas. `-uji` mencatatnya sebagai `sirip bergeser`.
 - Sumbu: fisika x timur, y utara, z atas (m). Unreal y dibalik dan cm: `KeUnreal()`. GLB ke Unreal: (z, -x, y).

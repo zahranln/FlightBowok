@@ -12,6 +12,10 @@ class ADunia : public AActor
 public:
 	ADunia();
 	virtual void BeginPlay() override;
+	static ADunia* Ambil(class UWorld* W);
+	void GantiSuasana(int32 N); // 0 senja, 1 sore, 2 siang, lalu berulang
+	FString NamaSuasana() const;
+	int32 Suasana = 0;
 
 private:
 	void Mendung();
@@ -26,5 +30,6 @@ private:
 	UPROPERTY() class UExponentialHeightFogComponent* Kabut;
 	UPROPERTY() class UPostProcessComponent* Warna;
 	UPROPERTY() class UStaticMeshComponent* Laut;
+	UPROPERTY() TArray<class UMaterialInstanceDynamic*> Saring; // bayangan gunung tiap suasana
 	UPROPERTY() class UStaticMesh* Kubus;
 };

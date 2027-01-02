@@ -1,5 +1,6 @@
 #include "ArcadeHUD.h"
 #include "Bunyi.h"
+#include "Dunia.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -30,10 +31,12 @@ void AArcadeHUD::DrawHUD()
 	const FLinearColor Hijau(.45f, 1, .6f, .95f), Putih(1, 1, 1, .9f), Merah(1, .25f, .15f, 1);
 
 	Tulis(P->Kredit(), W - 20 * S, H - 28 * S, .8f * S, 1, FLinearColor(1, 1, 1, .55f));
+	Tulis(TEXT("Kapal induk: k26_k29 (Sketchfab), CC BY 4.0, diubah"), W - 20 * S, H - 50 * S, .8f * S, 1, FLinearColor(1, 1, 1, .55f));
 	if (P->bMenu)
 	{
 		DrawRect(FLinearColor(0, 0, 0, .55f), 0, 0, W, H);
-		const FString Isi[] = {TEXT("Lanjut terbang"), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), FString(TEXT("Jenis suara:  ")) + UTF8_TO_TCHAR(Bunyi::SemuaGaya[P->JenisSuara].Nama), P->KerasSuara ? FString::Printf(TEXT("Keras suara:  %d%%"), P->KerasSuara) : FString(TEXT("Keras suara:  mati")), TEXT("Keluar dari game")};
+		const ADunia* D = ADunia::Ambil(GetWorld());
+		const FString Isi[] = {TEXT("Lanjut terbang"), TEXT("Mulai di kapal induk"), TEXT("Suasana:  ") + (D ? D->NamaSuasana() : FString()), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), FString(TEXT("Jenis suara:  ")) + UTF8_TO_TCHAR(Bunyi::SemuaGaya[P->JenisSuara].Nama), P->KerasSuara ? FString::Printf(TEXT("Keras suara:  %d%%"), P->KerasSuara) : FString(TEXT("Keras suara:  mati")), TEXT("Keluar dari game")};
 		for (int32 I = 0; I < AJetPawn::BanyakMenu; I++)
 		{
 			const FBox2D K = AJetPawn::KotakMenu(I, W, H);
@@ -102,6 +105,14 @@ void AArcadeHUD::DrawHUD()
 	}
 
 	const float X = W / 2, Y = H / 2;
+	// penunjuk kapal induk, dan keadaan katapel atau kawatnya
+	const double Jauh = Fisika::Len(Fisika::Vek{Dek::X, Dek::Y, Dek::Tinggi} - J.p);
+	const FVector K = Project(P->KeUnreal({Dek::X, Dek::Y, 70}));
+	if (Jauh > 600 && K.Z > 0) Tulis(FString::Printf(TEXT("KAPAL INDUK %.1f km"), Jauh / 1000), K.X, K.Y - 24 * S, .9f * S, .5f, Hijau);
+	const Dek::Alat& D = P->Alat;
+	if (D.tahap == Dek::Tahap::Siap) Tulis(D.tahan[D.nomor] < 1 ? TEXT("Terpasang di katapel, penahan semburan naik") : TEXT("KATAPEL SIAP, tahan gas sampai penuh"), X, H * .72f, 1.4f * S, .5f, Hijau);
+	else if (D.tahap == Dek::Tahap::Tegang) Tulis(TEXT("BERSIAP"), X, H * .72f, 1.4f * S, .5f, Hijau);
+	else if (D.tahap == Dek::Tahap::Ditahan) Tulis(FString::Printf(TEXT("KAWAT %d"), D.nomor + 1), X, H * .72f, 1.4f * S, .5f, Hijau);
 	Tulis(FString::Printf(TEXT("%.0f"), J.V * 3.6), X - 430 * S, Y - 20 * S, 2 * S, 1, Hijau);
 	Tulis(TEXT("km/jam"), X - 430 * S, Y + 22 * S, S, 1, Hijau);
 	Tulis(FString::Printf(TEXT("M %.2f   G %.1f"), J.mach, J.g), X - 430 * S, Y + 46 * S, S, 1, Hijau);
@@ -113,7 +124,7 @@ void AArcadeHUD::DrawHUD()
 	else if (J.goyang > .5) Tulis(TEXT("STALL, turunkan hidung dan tambah gas"), X, H * .3f, 2.2f * S, .5f, Merah);
 	if (P->bBantuan)
 	{
-		const TCHAR* Baris[] = {TEXT("W S  dongak, tunduk      A D  miring      Q E  belok"), TEXT("X Z  gas      Spasi  afterburner      B  rem      T  manuver ekstrem"), TEXT("1 - 9  ganti pesawat      C  kamera      P  kamera lurus lagi      G  roda      F  sayap F-14"), TEXT("Mouse kiri ditahan  lihat sekeliling      R  ulang di udara      L  mulai di landasan      H  tutup bantuan ini      Esc  menu dan setelan"), TEXT("Xbox: stik kiri terbang, stik kanan lihat (ditekan: lurus lagi), RT LT gas, A afterburner, B rem, X roda, Y kamera, LB RB belok, Start menu")};
+		const TCHAR* Baris[] = {TEXT("W S  dongak, tunduk      A D  miring      Q E  belok"), TEXT("X Z  gas      Spasi  afterburner      B  rem      T  manuver ekstrem"), TEXT("1 - 9  ganti pesawat      C  kamera      P  kamera lurus lagi      G  roda      F  sayap F-14"), TEXT("Mouse kiri ditahan  lihat sekeliling      R  ulang di udara      L  mulai di landasan      K  mulai di kapal induk      H  tutup bantuan ini      Esc  menu dan setelan"), TEXT("Xbox: stik kiri terbang, stik kanan lihat (ditekan: lurus lagi), RT LT gas, A afterburner, B rem, X roda, Y kamera, LB RB belok, Start menu (mulai di kapal induk ada di situ)")};
 		for (int32 I = 0; I < 5; I++) Tulis(Baris[I], 40 * S, 40 * S + I * 26 * S, S, 0, Putih);
 	}
 }

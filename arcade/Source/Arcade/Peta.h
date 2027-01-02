@@ -3,6 +3,7 @@
 #pragma once
 #include "Fisika.h"
 #include <cstdint>
+#include <vector>
 
 namespace Peta
 {
@@ -81,4 +82,23 @@ inline double Tinggi(double x, double y)
 }
 // Yang dipijak jet: daratan atau permukaan laut
 inline double Permukaan(double x, double y) { return std::max(0., Tinggi(x, y)); }
+
+// Bayangan gunung: di tiap titik kisi L x L, di bawah ketinggian berapa (m) matahari tertutup gunung. sx, sy: arah mendatar ke matahari (panjang 1), turun: tan sudut matahari
+inline std::vector<float> Bayangan(const float* H, int L, double kotak, double sx, double sy, double turun)
+{
+	std::vector<float> S((size_t)L * L, -1000.f);
+	const bool bx = std::abs(sx) >= std::abs(sy); // berjalan sebaris demi sebaris menjauhi matahari, di sumbu yang paling searah
+	const double a = bx ? sx : sy, b = (bx ? sy : sx) / std::abs(a), jatuh = kotak / std::abs(a) * turun;
+	const int arah = a > 0 ? 1 : -1;
+	const auto Q = [&](int i, int j) { return bx ? (size_t)j * L + i : (size_t)i * L + j; };
+	for (int n = 1; n < L; n++) for (int j = 0; j < L; j++)
+	{
+		const int i = arah > 0 ? L - 1 - n : n;
+		const double t = Jepit(j + b, 0, L - 1);
+		const int j0 = std::min((int)t, L - 2);
+		const auto Atas = [&](int k) { const size_t q = Q(i + arah, k); return (double)std::max(H[q], S[q]); };
+		S[Q(i, j)] = (float)(Atas(j0) * (1 - (t - j0)) + Atas(j0 + 1) * (t - j0) - jatuh);
+	}
+	return S;
+}
 }

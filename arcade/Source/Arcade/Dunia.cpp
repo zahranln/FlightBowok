@@ -18,6 +18,9 @@
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
+// Awan dimatikan dulu atas permintaan pemilik, dikerjakan lagi paling akhir. true = awan kembali
+static const bool bPakaiAwan = false;
+
 ADunia::ADunia()
 {
 	RootComponent = Akar = CreateDefaultSubobject<USceneComponent>(TEXT("Akar"));
@@ -46,10 +49,13 @@ ADunia::ADunia()
 	Udara = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Udara"));
 	Udara->SetupAttachment(Akar);
 
-	Gumpalan = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Awan")); // bahannya M_Awan, dipasang Mendung()
-	Gumpalan->SetupAttachment(Akar);
-	Gumpalan->LayerBottomAltitude = 2.1f; // km, di atas hampir semua puncak gunung
-	Gumpalan->LayerHeight = 4.2f;
+	if (bPakaiAwan)
+	{
+		Gumpalan = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Awan")); // bahannya M_Awan, dipasang Mendung()
+		Gumpalan->SetupAttachment(Akar);
+		Gumpalan->LayerBottomAltitude = 2.1f; // km, di atas hampir semua puncak gunung
+		Gumpalan->LayerHeight = 4.2f;
+	}
 
 	Kabut = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Kabut"));
 	Kabut->SetupAttachment(Akar);
@@ -85,7 +91,7 @@ ADunia::ADunia()
 void ADunia::BeginPlay()
 {
 	Super::BeginPlay();
-	Mendung();
+	if (bPakaiAwan) Mendung();
 	Pulau();
 	Bangunan();
 }

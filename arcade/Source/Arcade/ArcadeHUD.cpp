@@ -1,5 +1,6 @@
 #include "ArcadeHUD.h"
 #include "Bunyi.h"
+#include "Dunia.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -34,7 +35,8 @@ void AArcadeHUD::DrawHUD()
 	if (P->bMenu)
 	{
 		DrawRect(FLinearColor(0, 0, 0, .55f), 0, 0, W, H);
-		const FString Isi[] = {TEXT("Lanjut terbang"), TEXT("Mulai di kapal induk"), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), FString(TEXT("Jenis suara:  ")) + UTF8_TO_TCHAR(Bunyi::SemuaGaya[P->JenisSuara].Nama), P->KerasSuara ? FString::Printf(TEXT("Keras suara:  %d%%"), P->KerasSuara) : FString(TEXT("Keras suara:  mati")), TEXT("Keluar dari game")};
+		const ADunia* D = ADunia::Ambil(GetWorld());
+		const FString Isi[] = {TEXT("Lanjut terbang"), TEXT("Mulai di kapal induk"), TEXT("Suasana:  ") + (D ? D->NamaSuasana() : FString()), P->bTanpaBatas ? TEXT("Batas fps:  tanpa batas (kipas lebih berisik)") : TEXT("Batas fps:  60"), FString(TEXT("Jenis suara:  ")) + UTF8_TO_TCHAR(Bunyi::SemuaGaya[P->JenisSuara].Nama), P->KerasSuara ? FString::Printf(TEXT("Keras suara:  %d%%"), P->KerasSuara) : FString(TEXT("Keras suara:  mati")), TEXT("Keluar dari game")};
 		for (int32 I = 0; I < AJetPawn::BanyakMenu; I++)
 		{
 			const FBox2D K = AJetPawn::KotakMenu(I, W, H);

@@ -1,8 +1,10 @@
 #include "JetPawn.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Dunia.h"
 #include "Glb.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -82,6 +84,15 @@ void AJetPawn::Menu(APlayerController* PC)
 	if (Pilihan == Lanjut) Buka(false);
 	else if (Pilihan == MenuKapal) { Mulai(DiKapal); Buka(false); }
 	else if (Pilihan == MenuKeluar) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
+	else if (Pilihan == MenuSuasana)
+	{
+		ADunia* D = ADunia::Ambil(GetWorld());
+		if (!D) return;
+		D->GantiSuasana(D->Suasana + 1);
+		if (bUji) { UE_LOG(LogUji, Display, TEXT("menu: suasana %s%s"), *D->NamaSuasana(), D->Suasana == 1 ? TEXT("") : TEXT(" GAGAL")); return; }
+		GConfig->SetInt(TEXT("Arcade"), TEXT("Suasana"), D->Suasana, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
 	else
 	{
 		if (Pilihan == MenuFps) { bTanpaBatas = !bTanpaBatas; BatasFps(); }
@@ -112,6 +123,8 @@ void AJetPawn::Pilih(int32 N)
 	FGlb G;
 	if (!AdaGlb(File) || !MuatGlb(File, this, G)) { Kabar = FString::Printf(TEXT("Model %s tidak ada"), *File); return; }
 	for (const auto& B : Bagian) if (B.Value) B.Value->DestroyComponent();
+	for (UPointLightComponent* S : Sinar) S->DestroyComponent();
+	Sinar.Reset();
 	Bagian.Reset();
 	Asal.Reset();
 	Panas.Reset();
@@ -148,6 +161,16 @@ void AJetPawn::Pilih(int32 N)
 			M->SetCastShadow(false);
 			Api.Add(UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Api")), this));
 			M->SetMaterial(0, Api.Last());
+			UPointLightComponent* S = NewObject<UPointLightComponent>(this);
+			S->SetupAttachment(M);
+			S->SetRelativeLocation(FVector(-.3f * L, 0, 0));
+			S->SetCastShadows(false);
+			S->IntensityUnits = ELightUnits::Candelas;
+			S->AttenuationRadius = 2200;
+			S->SpecularScale = .3f;
+			S->LightColor = FColor(255, 150, 80);
+			S->RegisterComponent();
+			Sinar.Add(S);
 		}
 		else for (int32 K = 0; K < O.Bagian.Num(); K++)
 		{
@@ -348,8 +371,8 @@ void AJetPawn::Uji(float Dt)
 	Lama += Dt;
 	if (Adegan == UE_ARRAY_COUNT(Semua) - 1)
 	{
-		// buka menu, batas fps dilepas dan dipasang lagi, lalu jenis dan keras suara diganti, lewat tombol sungguhan; hasilnya di log
-		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.2f, EKeys::Down}, {1.4f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Enter}, {2.2f, EKeys::Down}, {2.5f, EKeys::Enter}, {2.8f, EKeys::Down}, {3.1f, EKeys::Enter}};
+		// buka menu, ganti suasana, batas fps dilepas dan dipasang lagi, lalu jenis dan keras suara diganti, lewat tombol sungguhan; hasilnya di log
+		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.2f, EKeys::Down}, {1.4f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Down}, {2.2f, EKeys::Enter}, {2.5f, EKeys::Enter}, {2.8f, EKeys::Down}, {3.1f, EKeys::Enter}, {3.4f, EKeys::Down}, {3.7f, EKeys::Enter}};
 		for (const auto& K : Tekan) if (Lama - Dt <= K.T && Lama > K.T) for (const EInputEvent E : {IE_Pressed, IE_Released}) CastChecked<APlayerController>(GetController())->InputKey(K.Key, E, 1, false);
 	}
 	const bool bKamera = Adegan == UE_ARRAY_COUNT(Semua) - 2;
@@ -415,7 +438,10 @@ void AJetPawn::Uji(float Dt)
 	}
 	Lama = Waktu = CpuGame = CpuGambar = Gpu = 0;
 	Gambar = 0;
-	if (++Adegan >= UE_ARRAY_COUNT(Semua)) { FPlatformMisc::RequestExit(false); Adegan = 0; return; }
+	FString Cuma; // -adegan=f15+menu: cuma adegan itu
+	FParse::Value(FCommandLine::Get(), TEXT("adegan="), Cuma);
+	do Adegan++; while (Adegan < UE_ARRAY_COUNT(Semua) && !Cuma.IsEmpty() && !(TEXT("+") + Cuma + TEXT("+")).Contains(FString(TEXT("+")) + Semua[Adegan].Nama + TEXT("+")));
+	if (Adegan >= UE_ARRAY_COUNT(Semua)) { FPlatformMisc::RequestExit(false); Adegan = 0; return; }
 	const FAdegan& A = Semua[Adegan];
 	if (A.Jet != Nomor) Pilih(A.Jet);
 	Mulai(A.Kapal == 1 ? DiKapal : A.bLandasan ? DiLandasan : DiUdara);
@@ -465,6 +491,7 @@ void AJetPawn::Gerakkan()
 		if (USceneComponent** M = Bagian.Find(N)) (*M)->SetRelativeScale3D(FVector(FMath::Max(.05f, Goyang), .7f + .3f * Ab, .7f + .3f * Ab));
 	}
 	for (UMaterialInstanceDynamic* M : Api) { M->SetScalarParameterValue(TEXT("Kuat"), Goyang); M->SetVectorParameterValue(TEXT("Sumbu"), FLinearColor(GetActorForwardVector())); }
+	for (UPointLightComponent* S : Sinar) { S->SetVisibility(Ab > .04f); S->SetIntensity(140 * Goyang); }
 	for (UMaterialInstanceDynamic* M : Panas) M->SetScalarParameterValue(TEXT("Nyala"), Goyang + .04f * (float)J.thr);
 }
 

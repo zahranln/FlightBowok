@@ -22,7 +22,7 @@ static const Gaya SemuaGaya[] = {
 	{"Asli", {1, 1, 1, 1, 1, 1, 1}},
 	{"Berat", {2.6f, .75f, .3f, .8f, .3f, .6f, .72f}},
 	{"Melengking", {.4f, .7f, 1.5f, .6f, 3.4f, 1, 1.12f}},
-	{"Garang", {1, .75f, 2.2f, 2.6f, .7f, 1, .9f}},
+	{"Garang", {1, .75f, 2.2f, 1.7f, .7f, 1, .9f}},
 };
 static const int BanyakGaya = sizeof(SemuaGaya) / sizeof(SemuaGaya[0]);
 
@@ -30,7 +30,7 @@ static const int BanyakGaya = sizeof(SemuaGaya) / sizeof(SemuaGaya[0]);
 struct Saring
 {
 	float a = 0, b = 0, g = 0, k = 1, n = 1;
-	void Setel(float hz, float q, float laju) { g = std::tan(Pi * std::min(std::max(hz, 10.f), laju * .45f) / laju); k = 1 / q; n = 1 / (1 + g * (g + k)); }
+	void Setel(float hz, float q, float laju) { g = std::tan(Pi * std::min(std::max(hz, .1f), laju * .45f) / laju); k = 1 / q; n = 1 / (1 + g * (g + k)); }
 	void Jalan(float x, float& r, float& t, float& h) { h = (x - a * (g + k) - b) * n; t = g * h + a; a = g * h + t; r = g * t + b; b = g * t + r; }
 	float R(float x) { float r, t, h; Jalan(x, r, t, h); return r; }
 	float T(float x) { float r, t, h; Jalan(x, r, t, h); return t * k; }
@@ -93,7 +93,7 @@ private:
 		for (int s = 0; s < 2; s++)
 		{
 			const float beda = s ? 1.04f : .97f; // kiri dan kanan sedikit beda supaya terasa lebar
-			gemuruh[s].Setel((75 + gas * 25 + api * 15) * rendah * beda, .9f, laju);
+			gemuruh[s].Setel((105 + gas * 25 + api * 15) * rendah * beda, .5f, laju);
 			deru[s].Setel((190 + gas * 190 + api * 60) * rendah * beda, .55f, laju);
 			serak[s].Setel((900 + gas * 900) * rendah * beda, .5f, laju);
 			retak[s].Setel(170 * rendah, .7f, laju);
@@ -103,31 +103,30 @@ private:
 			hancur[s].Setel(90 + 1900 * std::exp(-umur[Hancur] * 2.2f), .6f, laju);
 			kabin[s].Setel(17000 * std::pow(.06f, dalam), .6f, laju); // dari hidung suara luar teredam
 		}
-		guncang.Setel(48, 1.1f, laju);
+		guncang.Setel(65, .8f, laju);
 		decit.Setel(1250 - std::min(umur[Mendarat], 1.f) * 500, 6, laju);
 		motor.Setel(640, 2.5f, laju);
-		alun.Setel(3.5f, .6f, laju);
-		const float pudar = std::exp(-1 / (.0016f * laju)), peluang = api * 110 / laju;
+		alun.Setel(.5f, .6f, laju);
+		const float pudar = std::exp(-1 / (.0016f * laju)), peluang = api * 1800 / laju;
 		float puncak = 0;
 		for (int i = 0; i < n; i++)
 		{
 			const float t = i / laju;
-			// semburan jet tidak pernah rata: kerasnya berombak acak beberapa kali sedetik
-			ombak = 1 + std::max(-.45f, std::min(.45f, alun.R(Acak()) * 28));
-			// kipas mesin: dua mesin tidak pernah persis sama putarannya, jadi dengungnya berayun
-			const float baling = (1350 + gas * 2500) * rendah * lapis[TinggiSiul] * (1 + (ombak - 1) * .006f);
-			const float siul = (Nada(0, baling, laju) + .8f * kini[Kembar] * Nada(1, baling * 1.0035f, laju) + .4f * Nada(2, baling * 1.618f, laju) + .5f * Nada(3, baling * .5f, laju)) * (.012f + .014f * gas) * (1 - .55f * api) * kipas * lapis[Siul];
+			// kerasnya mengalun pelan dan tipis. Lebih cepat atau lebih dalam dari ini terdengar brebet
+			ombak = 1 + std::max(-.1f, std::min(.1f, alun.R(Acak()) * 15));
+			// kipas mesin: dua mesin tidak pernah persis sama putarannya, jadi dengungnya berayun pelan. Yang kedua harus lebih lirih, kalau sama keras ayunannya jadi putus-putus
+			const float baling = (1350 + gas * 2500) * rendah * lapis[TinggiSiul] * (1 + (ombak - 1) * .02f);
+			const float siul = (Nada(0, baling, laju) + .2f * kini[Kembar] * Nada(1, baling * 1.0011f, laju) + .4f * Nada(2, baling * 1.618f, laju) + .5f * Nada(3, baling * .5f, laju)) * (.012f + .014f * gas) * (1 - .55f * api) * kipas * lapis[Siul];
 			// badan jet bergetar waktu stall dan belok tajam
-			const float guncangan = guncang.R(Acak()) * (.35f + .65f * (.5f + .5f * Nada(4, 11.3f, laju))) * kini[Getar] * 5;
-			// letupan kasar khas afterburner: gelombang kejut yang datang acak, naik mendadak lalu pudar
+			const float guncangan = guncang.R(Acak()) * (.85f + .15f * Nada(4, 11.3f, laju)) * kini[Getar] * 2.6f;
+			// letupan khas afterburner: gelombang kejut yang naik mendadak lalu pudar. Harus rapat, kalau jarang terdengar seperti mesin brebet
 			for (float& l : letup) l = api > .01f ? l * pudar : 0;
-			if (.5f + .5f * Acak() < peluang) { const float r = .5f + .5f * Acak(), besar = .35f + 1.5f * r * r * r, sisi = Acak() * .35f; letup[0] += besar * (1 - sisi); letup[1] += besar * (1 + sisi); }
+			if (.5f + .5f * Acak() < peluang) { const float r = .5f + .5f * Acak(), besar = .12f + .3f * r * r * r, sisi = Acak() * .35f; letup[0] += besar * (1 - sisi); letup[1] += besar * (1 + sisi); }
 			const float un = umur[ApiNyala] + t, um = umur[Mendarat] + t, ur = umur[RodaPas] + t, ud = umur[Dentum] + t, uh = umur[Hancur] + t;
 			const float ban = decit.T(Acak()) * std::exp(-um * 9) * 1.1f;
 			const float ketuk = std::sin(2 * Pi * 70 * ur) * std::exp(-ur * 28) * .45f + std::sin(2 * Pi * 48 * um) * std::exp(-um * 14) * .8f;
 			const float whum = std::sin(2 * Pi * (38 * un + 3 * (1 - std::exp(-un * 9)))) * Ledak(un, 6) * .7f; // afterburner menyala
-			fase[5] += 138 / laju; fase[5] -= std::floor(fase[5]);
-			const float putar = motor.T(fase[5] * 2 - 1) * kini[GerakRoda] * .16f;
+			const float putar = (motor.T(Acak()) * .25f + Nada(5, 310, laju) * .05f) * kini[GerakRoda];
 			// peringatan: tanah = nada tinggi berulang, stall = nada rendah cepat
 			fase[6] += 4 / laju; fase[6] -= std::floor(fase[6]);
 			fase[7] += 7 / laju; fase[7] -= std::floor(fase[7]);
@@ -138,7 +137,7 @@ private:
 			for (int s = 0; s < 2; s++)
 			{
 				const float x = Acak(), y = Acak();
-				float luar = gemuruh[s].T(x) * (.16f + gas * .69f + api * 1.15f) * lapis[Gemuruh];
+				float luar = gemuruh[s].T(x) * (.10f + gas * .32f + api * .42f) * lapis[Gemuruh];
 				luar += deru[s].R(y) * (.26f + gas * .95f + api * .95f) * lapis[Deru];
 				luar += serak[s].T(x) * (.025f + gas * .09f + api * .09f) * lapis[Serak];
 				luar = ((luar * ombak + retak[s].H(letup[s]) * .85f * lapis[Retak]) * semburan * .8f + siul) * kini[Hidup];

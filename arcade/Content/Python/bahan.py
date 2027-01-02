@@ -105,12 +105,12 @@ return lerp(w,a,atap)*(.85+.3*B.satu(WP.xy/260));
 # r: 0 di sumbu api, 1 di tepinya, dilihat dari kamera
 API = BISING + '''
 float3 v=V-Sumbu*dot(V,Sumbu); float m=saturate(abs(dot(normalize(N),normalize(v+.0001)))), r=sqrt(1-m*m), t=UV.y;
-float alir=smoothstep(.2,.8,B.banyak(float2(abs(UV.x-.5)*9,t*7-T*17))), u=saturate(t*(1.25-.5*alir));
+float alir=smoothstep(.2,.8,B.banyak(float2(abs(UV.x-.5)*9,t*7-T*17))), u=saturate(t*(1.15-.35*alir));
 float x=pow(t,.88)*6.5+.05*sin(T*53), d=sqrt(pow(frac(x)*2-1,2)+.03)+r*1.1;
-float kotak=exp(-d*d*3.2)*exp(-t*4)*smoothstep(.03,.09,t);
-float badan=m*sqrt(m)*pow(1-u,1.8)*(.3+1.2*alir)*smoothstep(0,.07,t);
-float3 c=lerp(float3(.25,.42,1),float3(1,.36,.1),smoothstep(0,.45,t+.25*(alir-.5)));
-return (c*badan*.32+float3(1,.66,.38)*kotak*1.7)*(.93+.07*sin(T*61))*Kuat*22;
+float kotak=exp(-d*d*3.8)*exp(-t*3.2)*smoothstep(.03,.09,t);
+float badan=m*sqrt(m)*pow(1-u,1.8)*(.45+.95*alir)*smoothstep(0,.07,t);
+float3 c=lerp(float3(.16,.32,1),float3(1,.30,.07),smoothstep(0,.45,t+.25*(alir-.5)));
+return (c*badan*.11+float3(1,.66,.38)*kotak*.95)*(.93+.07*sin(T*61))*Kuat*22;
 '''
 
 # ---------- awan: gumpalan besar berdasar rata, dengan langit kosong di antaranya supaya pulaunya tetap kelihatan dari atas

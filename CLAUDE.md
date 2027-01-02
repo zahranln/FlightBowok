@@ -27,6 +27,7 @@ Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakt
 - Bahan (material) ditulis di `Content/Python/bahan.py`, dibuat Unreal sendiri waktu editor dibuka. Cek HLSL-nya: `python3 arcade/uji/bahan.py` (butuh glslang-tools).
 - Main: klik dua kali `arcade/Main.cmd` (merakit, membuat bahan, lalu membuka game; butuh Unreal di `D:\UE_4.27` atau `UE`).
 - Uji di Unreal: `UE4Editor.exe Arcade.uproject -game -uji -RenderOffScreen -nosound -unattended -log`. Gambarnya di `arcade/Saved/Uji`, fps-nya di `arcade/Saved/Logs`.
+- Bagian yang digerakkan tiap gambar: isi ulang letak dan putarannya sekaligus (`SetRelativeLocationAndRotation`). `SetRelativeRotation` saja menumpuk sisa pembulatan sampai bagiannya lepas. `-uji` mencatatnya sebagai `sirip bergeser`.
 - Sumbu: fisika x timur, y utara, z atas (m). Unreal y dibalik dan cm: `KeUnreal()`. GLB ke Unreal: (z, -x, y).
 
 ## Yang gampang bikin salah

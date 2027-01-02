@@ -38,7 +38,7 @@ enum class Tabrak { Tidak, RodaDitarik, TanpaRoda, TerlaluCepat, Miring, Menukik
 struct Jet
 {
 	Vek p, v, f{1, 0, 0}, u{0, 0, 1};
-	double q = 0, r = 0, y = 0, thr = 0, ab = 0, gear = 0, gearPos = 0, g = 1, a = 0, V = 0, mach = 0, h = 0, agl = 0, sink = 0, t = 0, sweep = 0, hold = 0, touch = 0;
+	double q = 0, r = 0, y = 0, thr = 0, ab = 0, gear = 0, gearPos = 0, g = 1, a = 0, V = 0, mach = 0, h = 0, agl = 0, sink = 0, t = 0, sweep = 0, hold = 0, touch = 0, goyang = 0;
 	int wing = 0; // F-14: 0 otomatis, 1 dilipat, 2 dibuka
 	bool ground = false, man = false, adaHold = false;
 };
@@ -83,21 +83,27 @@ inline Tabrak Langkah(Jet& j, const Kendali& c, double dt, double tanah, const P
 
 	const double lim = .5 + (P.am - .5) * man, qa = Jepit(Q / 4500, 0, 1), nos = j.ground ? 0 : P.tv * j.thr, ns = P.tv < 1 ? man * nos : nos, up = Dot(j.u, U); // nos: nosel untuk naik turun, ns: untuk miring dan belok
 	const double au = std::max(qa, nos), as2 = std::max(qa, ns), ar = std::max(qa, ns * (.5 + .5 * man)), gmax = std::max(1.2 * man, std::min(1.05, (P.gm - up) * 9.81 / std::max(V, 40.)));
+	// kehabisan laju: hidung jatuh mengikuti arah terbangnya seperti anak panah, ke mana pun jetnya sedang miring
+	const double jatuh = j.ground ? 0 : (1 - nos) * Jepit((70 - V) / 35, 0, 1);
+	// goyang: 0 terbang biasa, .5 daya angkat terbesarnya pas menahan berat jet (stall), 1 jauh di bawah itu. Udaranya lepas dari sayap, jadi jetnya oleng dan mengangguk
+	j.goyang = j.ground || j.man ? 0 : Jepit(2.5 - 2 * Q * A * (1.665 + j.gearPos * .35) * (1 - .35 * j.sweep) / W, 0, 1);
+	const double go = j.goyang * Jepit(V / 40, 0, 1) * (.4 + .6 * std::min(1., std::abs(a) / .3)), t = j.t;
 	double q = pitch * (pitch > 0 ? gmax : gmax * .45) * au;
 	if (q > 0) q *= Jepit((lim - a) / .15, 0, 1);
 	if (q < 0) q *= Jepit((a + .2) / .1, 0, 1);
 	if (!j.ground)
 	{
-		q -= std::min(1.2, std::max(0., a - lim + .08) * 2.5);
-		if (V < 65) q -= (1 - nos) * (65 - V) * .012 * std::max(0., Dot(j.f, U) + .3);
+		q += std::min(1.2, std::max(0., -a - .27) * 2.5) - std::min(1.2, std::max(0., a - lim + .08) * 2.5);
+		if (V > 3) q -= jatuh * Jepit(std::atan2(-vu, vf) * 2, -.9, .9);
 	}
 	const double gam = V > 5 ? std::asin(Jepit(Dot(j.v, U) / V, -1, 1)) : 0;
 	if (pitch != 0 || j.ground || std::abs(j.q) > .12 || !j.adaHold) { j.hold = gam; j.adaHold = true; }
 	else if (up > .25 && a < .3) q += Jepit((j.hold - gam) * 1.1, -.12, .12) * au;
-	const double hi = Jepit((a - .5) / .2, 0, 1), rs = c.roll * 3.4 * P.rr * ar * (1 - .7 * hi), r = rs * (1 - hi + hi * std::cos(a)), y = c.yaw * (.28 + .5 * ns * std::max(man, 1 - qa)) * as2 + b * 1.6 * as2 - rs * hi * std::sin(a);
+	const double hi = Jepit((a - .5) / .2, 0, 1), rs = c.roll * 3.4 * P.rr * ar * (1 - .7 * hi), r = rs * (1 - hi + hi * std::cos(a)), y = c.yaw * (.28 + .5 * ns * std::max(man, 1 - qa)) * as2 + b * 1.6 * std::max(as2, jatuh) - rs * hi * std::sin(a);
+	q += go * (.16 * std::sin(t * 5.3) + .1 * std::sin(t * 8.9));
 	j.q += (q - j.q) * std::min(1., dt * 6);
-	j.r += (r - j.r) * std::min(1., dt * 7);
-	j.y += (y - j.y) * std::min(1., dt * 5);
+	j.r += (r + go * (.75 * std::cos(t * 3.1) + .5 * std::cos(t * 7.3)) - j.r) * std::min(1., dt * 7);
+	j.y += (y + go * .14 * std::sin(t * 4.3) - j.y) * std::min(1., dt * 5);
 	if (!j.ground)
 	{
 		Vek f = Rot(j.f, L, -j.q * dt), u = Rot(j.u, L, -j.q * dt);

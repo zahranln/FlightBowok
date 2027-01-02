@@ -299,6 +299,7 @@ void AJetPawn::Uji(float Dt)
 		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("atas-awan"), 5, false, .4f, .12f, 0, 0, {-9000, -9000, 5200}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}},
 		{TEXT("f22-gerak"), 0, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
 		{TEXT("f14-gerak"), 1, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
+		{TEXT("stall"), 3, false, .5f, 0, 0, 0, {-7000, -3500, 900}},
 		{TEXT("kamera"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
 		{TEXT("menu"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
 	};
@@ -321,6 +322,15 @@ void AJetPawn::Uji(float Dt)
 		Tombol(PC, Dt);
 		if (Lewat(2)) Naik = Tunduk;
 		if (Lewat(6)) UE_LOG(LogUji, Display, TEXT("kamera: stik ke atas %.2f, dua detik kemudian %.2f, %.0f m di atas jet, sesudah stik ditekan %.2f%s"), Naik, Diam, Tinggi, Tunduk, Naik > .3f && Diam == Naik && Tinggi > 8 && Tunduk == 0 ? TEXT("") : TEXT(" GAGAL"));
+	}
+	if (Adegan == UE_ARRAY_COUNT(Semua) - 3)
+	{
+		// kecepatannya ditahan 180 km/jam: sayapnya harus oleng, dan tulisan STALL muncul di gambar
+		static float Kiri = 0, Kanan = 0;
+		const float Miring = (float)Fisika::Cross(J.u, J.f).z;
+		J.v = Fisika::Norm(J.v) * 50;
+		Kiri = FMath::Min(Kiri, Miring); Kanan = FMath::Max(Kanan, Miring);
+		if (Lama - Dt <= 8 && Lama > 8) UE_LOG(LogUji, Display, TEXT("stall: goyang %.2f, sayap oleng %.0f sampai %.0f derajat%s"), J.goyang, FMath::RadiansToDegrees(FMath::Asin(Kiri)), FMath::RadiansToDegrees(FMath::Asin(Kanan)), J.goyang > .5 && Kiri < -.05f && Kanan > .05f ? TEXT("") : TEXT(" GAGAL"));
 	}
 	if (Adegan >= 0)
 	{
@@ -353,7 +363,8 @@ void AJetPawn::Uji(float Dt)
 // Letak badan dan gerak sirip, sama dengan pose() di game.html. Sudut positif = ujung belakang naik
 void AJetPawn::Gerakkan()
 {
-	SetActorLocationAndRotation(KeUnreal(J.p), FRotationMatrix::MakeFromXZ(KeUnreal(J.f), KeUnreal(J.u)).ToQuat());
+	const float Getar = Goncangan() * .012f; // waktu stall badannya bergetar cepat, olengnya sudah ada di fisika
+	SetActorLocationAndRotation(KeUnreal(J.p), FRotationMatrix::MakeFromXZ(KeUnreal(J.f), KeUnreal(J.u)).ToQuat() * FQuat(FVector(1, 0, 0), Getar * FMath::Sin(Umur * 57)) * FQuat(FVector(0, 1, 0), .5f * Getar * FMath::Sin(Umur * 43)));
 	// letak engsel ikut diisi ulang: SetRelativeRotation saja menghitung letak lewat koordinat dunia, dan sisa pembulatannya menumpuk sampai sirip lepas
 	const auto Putaran = [&](const TCHAR* Nama, const FQuat& Q) {
 		if (USceneComponent** M = Bagian.Find(Nama)) { const FTransform& A = Asal[Nama]; (*M)->SetRelativeLocationAndRotation(A.GetLocation(), A.GetRotation() * Q); }
@@ -422,7 +433,7 @@ void AJetPawn::Kamera(float Dt)
 		F = Norm(J.p + U * (Jauh * .075) - P);
 		U = Norm(U - F * Dot(U, F));
 	}
-	const double G = bJatuh || bMenu ? 0 : J.ab * .0011 + Jepit(std::abs(J.g) - 4, 0, 5) * .0006 + (J.ground ? std::min(J.V, 80.) * .000012 : 0);
+	const double G = bJatuh || bMenu ? 0 : J.ab * .0011 + Jepit(std::abs(J.g) - 4, 0, 5) * .0006 + (J.ground ? std::min(J.V, 80.) * .000012 : 0) + Goncangan() * .005;
 	F = Norm(F + U * ((FMath::FRand() - .5) * G) + Cross(U, F) * ((FMath::FRand() - .5) * G));
 	Mata->SetWorldLocationAndRotation(KeUnreal(P), FRotationMatrix::MakeFromXZ(KeUnreal(F), KeUnreal(U)).ToQuat());
 	Mata->SetFieldOfView((float)((Pandangan == 2 ? 72 : 62) + Jepit(J.V / 400, 0, 1) * 14 + J.ab * 4) * 1.25f); // Unreal memakai sudut mendatar

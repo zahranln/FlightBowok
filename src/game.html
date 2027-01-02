@@ -20,7 +20,7 @@ p{margin:0 0 10px}
 button{font:inherit;color:var(--ink);background:#22313a;border:0;border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;text-align:left}
 button:hover{background:#31454f}button:focus-visible,.pad button:focus{outline:3px solid var(--hot);outline-offset:2px}
 button:disabled{opacity:.45;cursor:wait}
-#waktu{width:100%;margin-bottom:14px;text-align:center}#waktu[aria-pressed=true]{background:var(--hud);color:#04140c}
+#waktu,#cuaca{width:100%;margin-bottom:14px;text-align:center}#waktu[aria-pressed=true],#cuaca[aria-pressed=true]{background:var(--hud);color:#04140c}
 #places{display:grid;grid-template-columns:1fr 1fr;gap:8px}#jets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}#jets button{padding:8px 2px;text-align:center}#jets [aria-pressed=true]{background:var(--hud);color:#04140c}
 #find{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}#find label,#find p{grid-column:1/-1;margin:0}#find input{font:inherit;min-width:0;min-height:44px;padding:8px 12px;color:var(--ink);background:#0b1216;border:1px solid #6d818b;border-radius:4px}#find input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 #places button b{display:block}#places button span{font-size:14px;color:#b9c6cc}
@@ -45,6 +45,7 @@ body.kokpit #msg{top:49%}
   <p id="load">Menyiapkan bumi dan pesawat...</p>
   <div id="jets" role="group" aria-label="Pilih pesawat"></div>
   <button id="waktu" aria-pressed="false">Malam (N)</button>
+  <button id="cuaca" aria-pressed="false">Cuaca: Cerah (U)</button>
   <div id="places"></div>
   <form id="find">
     <label for="coord">Ke tempat lain: tempel koordinat dari Google Maps</label>
@@ -75,6 +76,7 @@ body.kokpit #msg{top:49%}
     <tr><th>Terbang ke koordinat sendiri</th><td>tempel di kolom menu, Enter</td><td>-</td></tr>
     <tr><th>Pilih pesawat di menu</th><td>klik</td><td>LB / RB</td></tr>
     <tr><th>Siang / malam. Awalnya ikut jam di tempat itu</th><td>N</td><td>D-pad bawah (di menu: Y)</td></tr>
+    <tr><th>Cuaca: cerah, berawan, badai</th><td>U</td><td>X (di menu)</td></tr>
     <tr><th>Lampu pesawat</th><td>L</td><td>D-pad kiri</td></tr>
     <tr><th>Suara</th><td>M</td><td>-</td></tr>
     <tr><th>Mutu gambar</th><td>V</td><td>-</td></tr>
@@ -270,6 +272,142 @@ czm_material czm_getMaterial(czm_materialInput m){
 })();
 let gE=[1,0,0],gN=[0,1,0]; // timur dan utara di tempat mulai, tetap selama terbang supaya bintiknya tidak bergeser
 
+// ---------- cuaca: awan 3D digambar per piksel (raymarching) di setengah resolusi, lalu ditempel di gambar jadi bersama hujan, tetes di kaca kokpit, dan kabut Mach 1
+// dasar, puncak: tinggi awan (m). tutup: seberapa penuh langitnya, pekat: daya serap per meter, pandang: jarak pandang dalam hujan (m, 0 = tidak ada kabut hujan), basah: kelembapan untuk kabut Mach 1
+const CUACA=[{nama:'Cerah',basah:.55},{nama:'Berawan',dasar:1300,puncak:4200,tutup:.53,pekat:.028,pandang:0,hujan:0,basah:.8},{nama:'Badai',dasar:1500,puncak:6500,tutup:.74,pekat:.02,pandang:15000,hujan:1,basah:1}];
+const LIPAT=40000; // pola awan berulang tiap 40 km; semua ukuran ulangan di shader harus membagi habis angka ini
+let cuaca=0,tahap=null,kilat=0,petir=8;
+const cu={timur:new C.Cartesian3(),utara:new C.Cartesian3(),atas:new C.Cartesian3(),geser:new C.Cartesian3(),awan:new C.Cartesian4(1,2,0,0),main:new C.Cartesian4(),depan:new C.Cartesian3(),tegak:new C.Cartesian3(),mata:new C.Cartesian3(),jatuh:new C.Cartesian4(),efek:new C.Cartesian4(),kaca:new C.Cartesian2()};
+function derau3(n,isi){const d=new Uint8Array(n**3*4);let i=0;for(let z=0;z<n;z++)for(let y=0;y<n;y++)for(let x=0;x<n;x++,i+=4)isi(x/n,y/n,z/n).forEach((v,k)=>d[i+k]=clamp(v,0,1)*255);
+  return new C.Texture3D({context:S.context,source:{width:n,height:n,depth:n,arrayBufferView:d},flipY:false,sampler:new C.Sampler({wrapR:C.TextureWrap.REPEAT,wrapS:C.TextureWrap.REPEAT,wrapT:C.TextureWrap.REPEAT,minificationFilter:C.TextureMinificationFilter.LINEAR,magnificationFilter:C.TextureMagnificationFilter.LINEAR})})}
+// gumpalan bulat: 1 di dekat titik acak, 0 di antaranya. Tepinya nyambung
+const gumpal=f=>{const t=Float32Array.from({length:f**3*3},()=>Math.random()),m=x=>(x+f)%f;return(x,y,z)=>{x*=f;y*=f;z*=f;const X=x|0,Y=y|0,Z=z|0;let b=9;
+  for(let k=Z-1;k<Z+2;k++)for(let j=Y-1;j<Y+2;j++)for(let i=X-1;i<X+2;i++){const o=((m(k)*f+m(j))*f+m(i))*3,u=i+t[o]-x,v=j+t[o+1]-y,w=k+t[o+2]-z;b=Math.min(b,u*u+v*v+w*w)}
+  return 1-Math.sqrt(b)}};
+const halus=f=>{const t=Float32Array.from({length:f**3},()=>Math.random()),s=a=>a*a*(3-2*a);return(x,y,z)=>{x*=f;y*=f;z*=f;const X=x|0,Y=y|0,Z=z|0,u=s(x-X),v=s(y-Y),w=s(z-Z);let r=0;
+  for(let i=0;i<8;i++)r+=(i&1?u:1-u)*(i&2?v:1-v)*(i&4?w:1-w)*t[(((Z+(i>>2))%f)*f+(Y+(i>>1&1))%f)*f+(X+(i&1))%f];return r}};
+const AWAN=`
+uniform highp sampler3D bentuk,serat;uniform vec3 timur,utara,atas,geser;uniform vec4 awan,main_;
+// awan: dasar, puncak, tutup, pekat. main_: malam, kilat, jumlah langkah, jarak pandang. geser: letak kamera di pola (m) dan tingginya
+const float RB=6371000.;
+vec3 arahMata(vec2 uv){vec4 e=czm_windowToEyeCoordinates(vec4(uv*czm_viewport.zw+czm_viewport.xy,.5,1.));return normalize(e.xyz/e.w);}
+vec3 titik(vec3 d,float t){float z=dot(d,atas);return vec3(geser.xy+t*vec2(dot(d,timur),dot(d,utara)),geser.z+t*z+t*t*(1.-z*z)/(2.*RB));}
+float jarak(vec2 uv){float d=texture(depthTexture,uv).r;if(d>=1.||d<=0.)return 1e7;vec4 e=czm_windowToEyeCoordinates(uv*czm_viewport.zw+czm_viewport.xy,d);float l=length(e.xyz/e.w);return l>6e5?1e7:l;}
+float isi(vec3 p,bool rinci){ // kepadatan awan 0-1
+  float h=(p.z-awan.x)/(awan.y-awan.x);if(h<=0.||h>=1.)return 0.;
+  vec4 peta=texture(bentuk,vec3(p.xy/40000.,.37));
+  float tutup=clamp(awan.z+(peta.g-.5)*1.3*(1.-awan.z),0.,1.),top=mix(mix(.3,1.,smoothstep(.25,.7,peta.b)),1.,awan.z*awan.z);
+  float profil=smoothstep(0.,.07,h)*(1.-smoothstep(top*.45,top,h));
+  vec4 b=texture(bentuk,p/10000.);
+  float d=(b.r*.72+b.g*.28)*profil;d=clamp((d-1.+tutup)/max(tutup,.05),0.,1.);
+  if(d<=0.||!rinci)return d;
+  float s=texture(serat,p/2500.).r*.48+texture(serat,p.yzx/800.).r*.32+texture(serat,p/200.).r*.2;s=mix(1.-s,s,smoothstep(0.,.25,h)); // bawah berserabut, atas bergumpal
+  float e=clamp((1.-s)*1.5-.3,0.,1.)*.8;return smoothstep(0.,.3,d-e*(1.-d*.6));
+}
+float naungan(vec3 p){ // sisa cahaya matahari di bawah awan, untuk tanah dan badan jet
+  if(p.z>awan.y)return 1.;vec3 s=vec3(dot(czm_lightDirectionWC,timur),dot(czm_lightDirectionWC,utara),max(dot(czm_lightDirectionWC,atas),.2));float a=0.,z=max(p.z,awan.x);
+  for(int i=0;i<4;i++){float y=z+(awan.y-z)*(float(i)+.5)*.2;a+=isi(vec3(p.xy+s.xy/s.z*(y-p.z),y),false)*(awan.y-z)*.2;}
+  return exp(-a*awan.w*.12);
+}`;
+const GAMBAR_AWAN=`uniform sampler2D depthTexture;in vec2 v_textureCoordinates;${AWAN}
+vec2 potong(float H,float z,float k){ // jarak ke bola setinggi H; -1 kalau tidak kena
+  float c=geser.z-H,q=z*z-4.*k*c;if(q<0.)return vec2(-1.);float b=-.5*(z+(z<0.?-1.:1.)*sqrt(q)),x=b/max(k,1e-12),y=b==0.?0.:c/b;return vec2(min(x,y),max(x,y));}
+void main(){
+  out_FragColor=vec4(0.,0.,0.,1.);if(awan.w<=0.)return;vec3 dE=arahMata(v_textureCoordinates),d=czm_inverseViewRotation*dE;float z=dot(d,atas),k=(1.-z*z)/(2.*RB)+1e-10,far=min(jarak(v_textureCoordinates),90000.);
+  vec2 A=potong(awan.x,z,k),B=potong(awan.y,z,k);float t0=0.,t1;
+  if(geser.z<awan.x){t0=A.y;t1=B.y;}
+  else if(geser.z>awan.y){if(B.y<0.)return;t0=B.x;t1=A.y>0.?A.x:B.y;}
+  else t1=A.y>0.&&z<0.?A.x:B.y;
+  t1=min(t1,far);if(t0>=t1)return;
+  vec3 L=vec3(dot(czm_lightDirectionWC,timur),dot(czm_lightDirectionWC,utara),dot(czm_lightDirectionWC,atas));float mu=dot(d,czm_lightDirectionWC);
+  vec3 sinar=mix(vec3(1.,.95,.87)*2.7,vec3(.55,.68,1.)*.3,main_.x),langit=mix(vec3(.42,.58,.9)*.62,vec3(.16,.22,.4)*.16,main_.x),bawah=mix(vec3(.34,.43,.56)*.62,vec3(.1,.13,.2)*.12,main_.x);
+  float fase=mix(.8/pow(1.64-1.6*mu,1.5)*.36,.55/pow(1.09+.6*mu,1.5)*.9,.45)+.25; // terang di tepi yang membelakangi matahari
+  ivec2 q=ivec2(gl_FragCoord.xy)&3;float acak=(float(((q.x^q.y)&1)*8+(q.y&1)*4+(((q.x^q.y)>>1)&1)*2+((q.y>>1)&1))+.5)/16.; // pola 4x4, dihaluskan lagi waktu ditempel
+  float halus=64./main_.z,kecil,t=t0,T=1.,kosong=0.,jauh=0.,W=0.;vec3 c=vec3(0.);bool padat=false;int N=int(main_.z*1.7);kecil=min(35.,(t1-t0)*.4);t+=clamp(t*.012,kecil,500.)*halus*acak;
+  for(int i=0;i<N;i++){
+    float ds=clamp(t*.012,kecil,500.)*halus;if(t>t1||T<.02)break;
+    vec3 p=titik(d,t);
+    if(!padat){if(isi(p,false)>0.){padat=true;kosong=0.;t=max(t0,t-ds);continue;}t+=ds*2.2;continue;}
+    float n=isi(p,t<25000.);if(n<=0.){if(++kosong>4.)padat=false;t+=ds;continue;}kosong=0.;
+    float a=0.,s=70.;vec3 o=p;for(int j=0;j<5;j++){o+=L*s;a+=isi(o,j<3)*s;s*=1.75;}a*=awan.w;
+    float h=(p.z-awan.x)/(awan.y-awan.x);
+    vec3 cahaya=sinar*(exp(-a)*fase+.2*exp(-a*.25)*(.5+.5*fase)+.07*exp(-a*.06))*(1.-.6*exp(-n*5.))+mix(bawah,langit,clamp(h*1.2,0.,1.))*(.45+.55*(1.-n));
+    cahaya+=vec3(.7,.8,1.)*main_.y*1.6*exp(-length(p.xy-geser.xy-vec2(dot(depanKilat,timur),dot(depanKilat,utara))*6000.)/2600.);
+    float e=exp(-n*awan.w*ds);c+=T*(1.-e)*cahaya;jauh+=T*(1.-e)*t;W+=T*(1.-e);T*=e;t+=ds;
+  }
+  if(W<=0.)return;c=pow(1.-exp(-c*.9),vec3(1./2.2)*1.15);
+  float f=exp(-pow(jauh/W/(main_.w>0.?60000.:52000.),1.5)); // awan jauh melebur ke warna langit
+  if(main_.w>0.)c=mix(kabut,c/max(W,1e-3),f)*W;else{c*=f;T=1.-(1.-T)*f;}
+  out_FragColor=vec4(c,T);
+}`.replace('uniform sampler2D depthTexture;','uniform sampler2D depthTexture;uniform vec3 depanKilat,kabut;');
+const TEMPEL=`uniform sampler2D colorTexture,depthTexture,lapisan;uniform vec3 depan,tegak,mata,kabut;uniform vec4 jatuh,efek;uniform vec2 kaca,lapisanDimensions_;in vec2 v_textureCoordinates;${AWAN}
+// jatuh: arah datang hujan (dunia), jarak yang sudah ditempuh. efek: hujan, panjang garis, kabut Mach 1, detik. kaca: tetes di kokpit, laju
+float acak(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec2 tetes(vec2 p,float skala,float laju,out float kilap){ // tetes air: geseran gambar di belakangnya
+  kilap=0.;vec2 g=p*skala,i=floor(g),o=vec2(0.);float a=acak(i),b=acak(i+17.3),u=fract(efek.w*(.12+.5*laju)*(.5+a)+b),r=.34*(.35+.65*acak(i+5.1))*smoothstep(0.,.08,u)*(1.-smoothstep(.7,1.,u));
+  if(acak(i+floor(efek.w*(.12+.5*laju)*(.5+a)+b)*3.7)>.36)return o;
+  vec2 c=vec2(acak(i+3.3),acak(i+9.9))*.4+.3,q=g-i-c,w=normalize(p+1e-4);q-=w*laju*u*.25;float s=dot(q,w),l=dot(q,vec2(-w.y,w.x));q=vec2(s/(1.+2.2*laju),l*(1.+.5*laju));
+  float n=length(q)/max(r,1e-3);if(n>=1.)return o;kilap=smoothstep(.55,.95,n)*(1.-n)*6.*step(0.,-q.y+q.x*.3);return q/r*n*(1.-smoothstep(.8,1.,n));}
+void main(){
+  vec2 uv=v_textureCoordinates;vec3 dE=arahMata(uv),d=czm_inverseViewRotation*dE;float D=jarak(uv);vec3 kiri=cross(tegak,depan),j=vec3(dot(d,depan),dot(d,kiri),dot(d,tegak));float kilap=0.;
+  if(kaca.x>0.&&D>1.6&&j.x>-.6){ // tetes hujan di kaca: cuma di luar kusen dan panel
+    vec2 p=j.yz/(1.+j.x),o;float k1,k2,k3;o=tetes(p*mat2(.8,.6,-.6,.8),58.,kaca.y*.35,k1)+tetes(p*mat2(.6,-.8,.8,.6)+3.7,110.,kaca.y*.3,k2)*.6+tetes(p+9.1,30.,kaca.y*.8,k3)*.7;kilap=(k1+k2+k3)*.15;
+    vec3 b=czm_viewRotation*(d-(kiri*o.x+tegak*o.y)*.07);vec4 s=czm_projection*vec4(b,1.);vec2 v=clamp(s.xy/s.w*.5+.5,.001,.999);if(jarak(v)>1.6){uv=v;dE=arahMata(uv);d=czm_inverseViewRotation*dE;D=jarak(uv);}
+  }
+  vec3 c=texture(colorTexture,uv).rgb;
+  if(awan.w>0.){
+    if(D<1e6&&D>1.6)c*=mix(mix(.5,.8,main_.x),1.,naungan(titik(d,D)));
+    if(main_.w>0.){vec3 p=titik(d,min(D,2e5));float w=min(D,2e5);if(p.z>awan.x)w*=clamp((awan.x-geser.z)/max(p.z-geser.z,1.),0.,1.);else if(geser.z>awan.x)w*=clamp((awan.x-p.z)/max(geser.z-p.z,1.),0.,1.);
+      c=mix(c,kabut+vec3(.5,.55,.6)*main_.y*.25,1.-exp(-w/main_.w));}
+    // rata-rata 4x4 menghapus pola acak (9 contoh bilinear dengan bobot persis); contoh yang jaraknya beda jauh diabaikan supaya tepi jet tetap tajam
+    vec2 x=vec2(textureSize(lapisan,0)),j4=floor(uv*x),f4=uv*x-j4;vec4 s=vec4(0.);float w=0.,l=log(min(D,1e5));
+    vec2 X[3]=vec2[3](j4-1.5+1./(2.-f4),j4+.5,j4+1.5+f4/(1.+f4)),Y[3]=vec2[3](2.-f4,vec2(1.),1.+f4);
+    for(int i=0;i<9;i++){int m=i%3,n=i/3;vec2 v=vec2(X[m].x,X[n].y)/x;float a=Y[m].x*Y[n].y*(1e-4+step(abs(log(min(jarak(v),1e5))-l),.7));s+=a*texture(lapisan,v);w+=a;}
+    s/=w;if(D>1.6)c=c*s.a+s.rgb;
+  }
+  if(efek.z>0.){ // kabut Mach 1: kerucut tipis di belakang sayap, dihitung di koordinat pesawat
+    float b=dot(mata,j),q=b*b-dot(mata,mata)+121.;
+    if(q>0.){float a=max(0.,-b-sqrt(q)),e=min(-b+sqrt(q),D),ds=(e-a)/28.,n=0.;
+      if(ds>0.){a+=ds*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));for(int i=0;i<28;i++){vec3 p=mata+j*(a+ds*float(i));float s=(.6-p.x)/5.,r=length(p.yz);if(s<0.||s>1.)continue;
+        float R=mix(1.9,5.6,sqrt(s)),t=texture(serat,vec3(p.x*.05+efek.w*3.,p.yz*.09)).r;n+=(exp(-pow((r-R)/mix(.25,.75,s),2.))*(.35+s)+.16*smoothstep(.75,1.,s)*step(r,R)*smoothstep(1.,2.5,r))*smoothstep(0.,.12,s)*(1.-smoothstep(.93,1.,s))*(.55+.9*t)*ds;}
+        c=mix(c,mix(vec3(.93,.95,.98),vec3(.3,.35,.45),main_.x)*mix(.72,1.,main_.w>0.?0.:1.),(1.-exp(-n*.34*efek.z)));}}
+  }
+  if(efek.x>0.&&geser.z<awan.x+600.){ // garis hujan di tiga tabung mengelilingi arah datangnya
+    float m=dot(d,jatuh.xyz),n=sqrt(max(1e-5,1.-m*m));vec3 a=normalize(abs(jatuh.z)<.9?cross(jatuh.xyz,vec3(0.,0.,1.)):vec3(1.,0.,0.)),b=cross(jatuh.xyz,a);float w=atan(dot(d,a),dot(d,b)),h=0.;
+    for(int i=0;i<4;i++){float r=3.*pow(1.9,float(i)),N=floor(210.*pow(1.5,float(i)));if(r/n>D)break;float f=(w/6.28318+.5)*N,y=(r*m/n+jatuh.w)/26.,I=floor(f),o=acak(vec2(I,float(i)*7.)),Y=floor(y+o),v=fract(y+o),e=acak(vec2(I+.5*float(i),Y));
+      if(e>.3)continue;h+=smoothstep(.5,.1,abs(fract(f)-.3-.4*e))*smoothstep(0.,.02,v)*(1.-smoothstep(efek.y*.6,efek.y,v))*(.25+.5*e)*min(1.,n*2.);}
+    c+=mix(vec3(.62,.68,.76),vec3(.2,.24,.3),main_.x)*min(h,.6)*.23*efek.x;
+  }
+  out_FragColor=vec4(c+kilap*mix(vec3(.5,.55,.6),vec3(.12,.14,.18),main_.x),1.);
+}`.replace(',lapisanDimensions_','');
+const KABUT=()=>malam?new C.Cartesian3(.035,.045,.065):new C.Cartesian3(.27,.34,.43);
+function siapkanCuaca(){ // baru dibuat waktu pertama dipakai
+  const a=[4,8,16].map(gumpal),h=[4,8,16].map(halus),b=[4,8,16].map(gumpal),e=[2,4].map(halus);
+  const bentuk=derau3(64,(x,y,z)=>{const g=a[0](x,y,z)*.48+a[1](x,y,z)*.32+a[2](x,y,z)*.2,p=h[0](x,y,z)*.55+h[1](x,y,z)*.3+h[2](x,y,z)*.15;return[clamp(p*.55+g*.72-.12,0,1),g,e[0](x,y,z)*.6+e[1](x,y,z)*.4,1]}); // gumpalan bulat dicampur derau halus
+  const serat=derau3(32,(x,y,z)=>{const g=b[0](x,y,z)*.6+b[1](x,y,z)*.4;return[g,b[0](x,y,z)*.3+b[1](x,y,z)*.4+b[2](x,y,z)*.3,0,1]});
+  const u={bentuk:()=>bentuk,serat:()=>serat,kabut:KABUT,main_:()=>cu.main};for(const k of['timur','utara','atas','geser','awan'])u[k]=()=>cu[k];
+  const A=new C.PostProcessStage({name:'awan',fragmentShader:GAMBAR_AWAN,textureScale:.5,sampleMode:C.PostProcessStageSampleMode.LINEAR,uniforms:{...u,depanKilat:()=>cu.depan}});
+  const B=new C.PostProcessStage({name:'cuaca',fragmentShader:TEMPEL,uniforms:{...u,lapisan:'awan',depan:()=>cu.depan,tegak:()=>cu.tegak,mata:()=>cu.mata,jatuh:()=>cu.jatuh,efek:()=>cu.efek,kaca:()=>cu.kaca}});
+  return S.postProcessStages.add(new C.PostProcessStageComposite({name:'langit',stages:[A,B],inputPreviousStageTexture:false}));
+}
+function setCuaca(i){
+  cuaca=i;if(i)tahap??=siapkanCuaca();kilat=0;
+  $('cuaca').textContent=`Cuaca: ${CUACA[i].nama} (U)`;$('cuaca').ariaPressed=i>0;
+}
+function kuatUap(){const M=1/(1+((J.mach-.985)/.035)**4);return M>.05&&!J.ground?M*CUACA[cuaca].basah*clamp(1.25-J.h/12000,0,1):0} // makin tinggi makin kering
+function aturCuaca(dt,pos){ // dipanggil dari camera()
+  const w=CUACA[cuaca],j=J,hujan=w.hujan??0,l=cross(j.u,j.f),g=geo(pos),{u:U}=enu(g.longitude/rad,g.latitude/rad),uap=mode=='fly'&&view!=1?kuatUap():0;
+  if(!tahap)return;tahap.enabled=cuaca>0||uap>0||mode=='load';if(!tahap.enabled)return; // ikut digambar waktu memuat peta, supaya tidak tersendat waktu pertama dipakai
+  const v=j.v.map((x,i)=>x+9*U[i]),s=len(v),a=mul(v,1/(s||1)),t=performance.now()/1000; // arah datangnya tetes, dilihat dari jet yang bergerak
+  const o=tahap.get(0).outputTexture;if(o&&o.sampler.magnificationFilter!=C.TextureMagnificationFilter.LINEAR)o.sampler=new C.Sampler({minificationFilter:C.TextureMinificationFilter.LINEAR,magnificationFilter:C.TextureMagnificationFilter.LINEAR});
+  petir-=dt;if(hujan&&petir<0){kilat=1;petir=6+Math.random()*14}kilat*=Math.exp(-dt*3.5);
+  const lipat=x=>(x%LIPAT+LIPAT)%LIPAT,set=(o,k)=>C.Cartesian3.fromArray(k,0,o);
+  set(cu.timur,gE);set(cu.utara,gN);set(cu.atas,U);set(cu.geser,[lipat(dot(pos,gE)+t*8),lipat(dot(pos,gN)+t*3),g.height]);set(cu.depan,j.f);set(cu.tegak,j.u);
+  const m=add(pos,j.p,-1);set(cu.mata,[dot(m,j.f),dot(m,l),dot(m,j.u)]);
+  cu.awan=new C.Cartesian4(w.dasar??1,w.puncak??2,w.tutup??0,w.pekat??0);cu.main=new C.Cartesian4(malam?1:0,kilat,[64,44,30,20][qual],w.pandang??0);
+  cu.jatuh=new C.Cartesian4(...a,(cu.jatuh.w+s*dt)%26e3);cu.efek=new C.Cartesian4(hujan,clamp(.05+s*.0011,0,.35),uap,t%1e3);cu.kaca=new C.Cartesian2(hujan&&view==1&&mode!='menu'?1:0,clamp(j.V/250,0,1));
+}
+
 // ---------- tempat mulai: nama, keterangan, lon, lat, tinggi (m), arah (derajat)
 const PLACES=[
  ['Lepas landas dari Halim','Mulai di ujung landasan 06',0,0,0,0],
@@ -435,6 +573,7 @@ function camera(dt,now){
   cam.frustum.fov=((view==1&&mode!='menu'?72:62)+clamp(j.V/400,0,1)*(view==1?6:14)+j.ab*4)*rad; // kokpit: cukup lebar untuk kaca HUD dan panel sekaligus
   cam.setView({destination:c3(pos),orientation:{direction:c3(f),up:c3(u)}});
   const q=grain.uniforms;q.timur=c3(gE);q.utara=c3(gN);q.geser=new C.Cartesian2(dot(pos,gE)%32,dot(pos,gN)%32);q.terang=foto.brightness;
+  aturCuaca(dt,pos);
 }
 const SIRIP=['ailL','ailR','flapL','flapR','elevL','elevR','rud','rudL','rudR'];
 let nodes={},navOn=false;
@@ -640,7 +779,7 @@ for(const k in JETS){const[p,l,t,c]=JETS[k].asli,a=x=>x==null?'-':String(x).repl
 // mode 'help': fisika diam karena bukan 'fly'
 function help(on){mode=on?'help':'fly';$('help').hidden=!on;$('msg').textContent='';K.clear()}
 // mode 'load': semua diam sampai tanah di layar tajam, lalu frame() mengubahnya jadi 'fly'
-function fly(i){spawn(i);mode='load';since=performance.now();calm=0;$('where').textContent=`Memuat peta: ${PLACES[i][0]}`;view=0;K.clear();$('menu').hidden=true;$('crash').hidden=true;document.activeElement?.blur();sound()}
+function fly(i){spawn(i);tahap??=siapkanCuaca();mode='load';since=performance.now();calm=0;$('where').textContent=`Memuat peta: ${PLACES[i][0]}`;view=0;K.clear();$('menu').hidden=true;$('crash').hidden=true;document.activeElement?.blur();sound()}
 function menu(){mode='menu';$('menu').hidden=false;$('crash').hidden=true;$('msg').textContent=''}
 function crash(w){mode='crash';$('why').textContent=w;$('crash').hidden=false;$('msg').textContent='';$('again').focus()}
 $('places').innerHTML=PLACES.map((p,i)=>`<button data-i="${i}" disabled><b>${p[0]}</b><span>${p[1]}</span></button>`).join('');
@@ -671,7 +810,7 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;K.add(k);padOn=false;act(k);
 });
 function act(k){
-  if(k=='KeyM')muted=!muted;if(k=='KeyV')setQual((qual+1)%QUAL.length);if(k=='KeyN')gantiMalam();if(k=='KeyL')navOn=!navOn;
+  if(k=='KeyM')muted=!muted;if(k=='KeyV')setQual((qual+1)%QUAL.length);if(k=='KeyN')gantiMalam();if(k=='KeyU')setCuaca((cuaca+1)%CUACA.length);if(k=='KeyL')navOn=!navOn;
   if(mode=='help'){if(k=='KeyH'||k=='Escape')help(false);return}
   if(k=='KeyH'&&mode=='fly')return help(true);
   if(k=='Escape'&&mode!='menu')menu();
@@ -693,7 +832,7 @@ function pad(dt){
   if(!now[11]&&!lurus&&mode=='fly'){orbit[0]-=ax[2]*2.5*dt;orbit[1]=clamp(orbit[1]+ax[3]*1.8*dt,-1.2,1.2)} // stik yang ikut tergeser waktu ditekan diabaikan
   if(mode=='menu'||mode=='help')$(mode).scrollTop+=ax[3]*900*dt; // stik kanan menggulung
   if(mode=='menu'){
-    if(hit(3))act('KeyN');const t=hit(5)-hit(4);if(t&&!$('jets').children[0].disabled){const k=Object.keys(JETS),n=k.length;pick(k[(k.findIndex(x=>JETS[x]==jet)+t+n)%n])}
+    if(hit(3))act('KeyN');if(hit(2))act('KeyU');const t=hit(5)-hit(4);if(t&&!$('jets').children[0].disabled){const k=Object.keys(JETS),n=k.length;pick(k[(k.findIndex(x=>JETS[x]==jet)+t+n)%n])}
     const l=[...$('places').children],i=l.indexOf(document.activeElement),to=hit(12)?i-2:hit(13)?(i?i+2:1):hit(14)?i-1:hit(15)?i+1:i; // petak dua kolom, yang pertama selebar dua
     if(i<0){if([0,12,13,14,15].some(hit))l[0].focus()}else if(hit(0))l[i].click();else if(to!=i)l[clamp(to,0,l.length-1)].focus();
   }else if(mode=='crash'&&hit(0))fly(place);
@@ -723,8 +862,8 @@ function frame(){
   if(pilihan==null&&gelap(bujur())!=malam)setMalam(!malam); // terbang sampai lewat batas siang dan malam
   pose(now);camera(dt,now);hud();noise();
 }
-$('waktu').onclick=gantiMalam;spawn(0);
-window.game={get orbit(){return orbit},coord,lamps,NAV,get kokpit(){return{m:kok,n:kn,kv,kaca,ln}},get malam(){return malam},MOON,pad,pick,pose,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
+$('waktu').onclick=gantiMalam;$('cuaca').onclick=()=>act('KeyU');spawn(0);
+window.game={setCuaca,uap:kuatUap,cu,get cuaca(){return cuaca},get tahap(){return tahap},get orbit(){return orbit},coord,lamps,NAV,get kokpit(){return{m:kok,n:kn,kv,kaca,ln}},get malam(){return malam},MOON,pad,pick,pose,JETS,get jet(){return jet},get model(){return model},get view(){return view},get J(){return J},step,spawn,fly,geo,enu,K,groundAt,runway,RA,RB,RHDG,RL,sim,setQual,get qual(){return qual},get fps(){return fps},get mode(){return mode},set view(v){view=v},W};
 // tiap model dimuat waktu pertama dipilih, lalu disimpan
 function getModel(k){return cache[k]??=(async()=>{
   const file=JETS[k]?.file??k,t=$(file).textContent.trim(),b=t?Uint8Array.from(atob(t),c=>c.charCodeAt(0)):new Uint8Array(await(await fetch(`medan://pc/${file}.glb`)).arrayBuffer());
@@ -734,7 +873,8 @@ function getModel(k){return cache[k]??=(async()=>{
   await new Promise((ok,no)=>{m.readyEvent.addEventListener(ok);m.errorEvent.addEventListener(no)});
   m.show=false;
   for(const{texture:t}of m.loader._textureLoaders)t.sampler=new C.Sampler({wrapS:t.sampler.wrapS,wrapT:t.sampler.wrapT,minificationFilter:t.sampler.minificationFilter,magnificationFilter:t.sampler.magnificationFilter,maximumAnisotropy:16}); // glTF tidak punya pilihan ini, padahal tanpa ini cat buram dilihat dari samping
-  if(k=='kokpit'||k=='layar')return{m,n:Object.fromEntries([...(k=='layar'?[]:['umum','umumRusia','stikTengah','stikSamping','gas']),...Object.values(JETS).map(x=>x.file)].map(q=>[q,m.getNode(q)]))};
+  // 'sr71' selalu ikut: kokpitnya ada di file walau pesawatnya tidak ada, jadi harus bisa disembunyikan
+  if(k=='kokpit'||k=='layar')return{m,n:Object.fromEntries([...(k=='layar'?[]:['umum','umumRusia','stikTengah','stikSamping','gas']),...Object.values(JETS).map(x=>x.file),'sr71'].map(q=>[q,m.getNode(q)]))};
   return{m,n:Object.fromEntries(['body','stabL','stabR','wingL','wingR','nozzle','canopy','cockpit','glass','gearUp','gearDown','flameL','flameR','nozL','nozR',...SIRIP].map(q=>[q,m.getNode(q)]))};
 })()}
 const lock=x=>document.querySelectorAll('#places button,#jets button,#find button').forEach(b=>b.disabled=x);

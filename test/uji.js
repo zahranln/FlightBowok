@@ -143,4 +143,9 @@ dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));const m=G.malam;$('c
 $('find').querySelector('button').click();for(let i=0;G.mode=='menu'&&i<100;i++)await new Promise(r=>setTimeout(r,100));
 const P=G.geo(G.J.p),la=P.latitude*57.29578;ok('terbang ke Merapi lewat koordinat',G.mode!='menu'&&Math.abs(la+7.5767)<.01&&P.height>3200&&P.height<3800,G.mode+' '+la.toFixed(4)+' '+P.height.toFixed(0)+' '+$('found').textContent)}
 ok('tekstur pesawat tajam dari samping',G.model.loader._textureLoaders.length>0&&G.model.loader._textureLoaders.every(x=>x.texture.sampler.maximumAnisotropy==16),'');
+// cuaca: tombol U berputar, awannya tergambar tanpa galat, dan kabut Mach 1 cuma ada di dekat kecepatan suara
+G.spawn(2);const salah=[],sg=console.error;console.error=(...x)=>{salah.push(x.join(' '));sg(...x)};
+const urut=[];for(let i=0;i<3;i++){dispatchEvent(new KeyboardEvent('keydown',{code:'KeyU'}));urut.push(G.cuaca);G.fly(2);await duaFrame();G.J.v=G.J.v.map(x=>x*335/G.J.V);await duaFrame()}
+console.error=sg;ok('tombol U: berawan, badai, cerah',urut.join()=='1,2,0',urut.join());ok('awan dan hujan tergambar',G.tahap.ready&&!salah.length,salah.join().slice(0,300));
+const uap=M=>{G.J.mach=M;G.J.h=800;return game.uap()};ok('kabut Mach 1 cuma di dekat Mach 1',uap(.985)>.4&&uap(.7)==0&&uap(1.3)==0,[.7,.985,1.3].map(uap).join(' '));
 return R})()

@@ -77,9 +77,12 @@ void AArcadeHUD::DrawHUD()
 			G.V0_Color = G.V1_Color = FLinearColor(1, 1, 1, Terang); G.V2_Color = FLinearColor(1, 1, 1, 0);
 			Segitiga.Add(G);
 		}
-		FCanvasTriangleItem Semua(Segitiga, GWhiteTexture);
-		Semua.BlendMode = SE_BLEND_Translucent;
-		if (Segitiga.Num()) Canvas->DrawItem(Semua);
+		if (Segitiga.Num()) // daftar kosong membuat Unreal berhenti
+		{
+			FCanvasTriangleItem Semua(Segitiga, GWhiteTexture);
+			Semua.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Semua);
+		}
 	}
 	if (Layar(J.f, A)) { Garis(A.X - 12 * S, A.Y, A.X - 4 * S, A.Y, Hijau, 2 * S); Garis(A.X + 4 * S, A.Y, A.X + 12 * S, A.Y, Hijau, 2 * S); Garis(A.X, A.Y + 4 * S, A.X, A.Y + 12 * S, Hijau, 2 * S); }
 	if (J.V > 20 && Layar(Fisika::Norm(J.v), A))

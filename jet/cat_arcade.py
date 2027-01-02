@@ -1,4 +1,6 @@
 # Cat pesawat untuk mode arcade (arcade/Model/*.glb): UV baru, warna 8192, timbul dan ORM 4096. Bentuk, node, dan segitiganya tetap dari src/*.glb
+# F-22, F-14, F-16, F-18, F-35, SR-71 dicat dari nol. MiG-29, Su-57, F-15: gambar buatan pembuat modelnya dipertahankan (x['asal']), ditambah kotoran, aus, dan bayangan celah.
+# src/sr71.glb dan arcade/Model/sr71.glb jangan di-commit (lisensi)
 # Dicat di ruang 3D: tiap piksel tahu letaknya di pesawat, jadi perut, kiri, dan kanan punya gambar sendiri dan sambungan UV tidak kelihatan.
 # pakai: python jet/cat_arcade.py [nama...]   butuh numpy scipy pillow opencv-python-headless xatlas trimesh embreex
 import sys,os,io,json,struct,numpy as np,cv2,xatlas,trimesh
@@ -17,8 +19,14 @@ def buka(f):
         a=g['accessors'][i];v=g['bufferViews'][a['bufferView']];c=TIPE[a['type']]
         return np.frombuffer(B,'<u4' if a['componentType']==5125 else '<f4',a['count']*c,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,c)
     return g,acc
-def letak(x): # node -> putaran, geseran
-    q=x.get('rotation',[0,0,0,1]);return trimesh.transformations.quaternion_matrix([q[3],*q[:3]])[:3,:3],np.array(x.get('translation',[0,0,0]),float)
+def letak(x,induk=None): # node -> putaran, geseran. induk: node tempatnya menempel (flap F-14 menempel di sayap)
+    q=x.get('rotation',[0,0,0,1]);r,t=trimesh.transformations.quaternion_matrix([q[3],*q[:3]])[:3,:3],np.array(x.get('translation',[0,0,0]),float)
+    if induk:a,b=letak(induk);return a@r,a@t+b
+    return r,t
+def gambar_asal(f,g,i): # indeks tekstur -> piksel 0..1
+    b=open(f,'rb').read();n=struct.unpack('<I',b[12:16])[0];v=g['bufferViews'][g['images'][g['textures'][i]['source']]['bufferView']];o=28+n+v.get('byteOffset',0);return np.asarray(Image.open(io.BytesIO(b[o:o+v['byteLength']])).convert('RGB'))
+def arah_uv(P,u): # arah gambar di permukaan tiap segitiga: kanan dan atas
+    a,b=P[:,1]-P[:,0],P[:,2]-P[:,0];c,d=u[:,1]-u[:,0],u[:,2]-u[:,0];k=np.sign(c[:,0]*d[:,1]-d[:,0]*c[:,1])[:,None];return satuan((a*d[:,1:]-b*c[:,1:])*k).astype('f4'),satuan((a*d[:,:1]-b*c[:,:1])*k).astype('f4')
 
 # --- pola: gambar 2D per arah pandang (atas, bawah, kiri, kanan), ditempel ke pesawat lewat proyeksi
 class Pola:
@@ -81,10 +89,10 @@ def bintang(warna,a=255): # lambang bintang dan palang versi samar
     p=P(275);q=P(275*.382);d.polygon([(p if j%2==0 else q)[j] for j in range(10)],fill=0);z=Image.new('RGBA',i.size,(*warna,0));z.putalpha(i.point(lambda v:v*a//255));return z
 
 # --- UV dan peta letak
-def bongkar(P,lihat): # segitiga -> uv 0..1 per sudut; yang tidak pernah kelihatan dari luar dikecilkan supaya yang kelihatan dapat piksel lebih banyak
+def bongkar(P,skala): # segitiga -> uv 0..1 per sudut; yang jarang kelihatan dikecilkan supaya yang kelihatan dapat piksel lebih banyak
     a=xatlas.Atlas();ids=[]
-    for m,k in((lihat,1.),(~lihat,.3)):
-        if m.any():v,i=np.unique((P[m]*k).reshape(-1,3).round(4),axis=0,return_inverse=True);a.add_mesh(v.astype('f4'),i.reshape(-1,3).astype('u4'));ids.append(m)
+    for k in np.unique(skala)[::-1]:
+        m=skala==k;v,i=np.unique((P[m]*k).reshape(-1,3).round(4),axis=0,return_inverse=True);a.add_mesh(v.astype('f4'),i.reshape(-1,3).astype('u4'));ids.append(m)
     c=xatlas.ChartOptions();c.max_iterations=3;p=xatlas.PackOptions();p.padding=max(2,R//1365);p.resolution=R;p.bilinear=True;a.generate(c,p);t=a.texels_per_unit
     while a.atlas_count>1 or max(a.width,a.height)>R:t*=.985*min(1,R/max(a.width,a.height));p.resolution=R;p.texels_per_unit=t;a.generate(c,p)
     uv=np.zeros((len(P),3,2))
@@ -111,22 +119,33 @@ class Derau: # derau 3D yang bisa diulang
     def __init__(s,seed):
         g=np.random.default_rng(seed).standard_normal((128,128,128)).astype('f4');s.v=blur(g,1.3,mode='wrap');s.v/=s.v.std()
     def __call__(s,P,ukuran,geser=0):return map_coordinates(s.v,(P/np.broadcast_to(ukuran,3)*2.6+geser).T%128,order=1,mode='grid-wrap').astype('f4')
+def contoh(im,uv): # gambar diulang di luar 0..1
+    h,w=im.shape[:2];n=len(uv);b=-(-n//8192);u=uv-np.floor(uv);x,y=(np.pad(u[:,i]*l-.5,(0,8192*b-n)).reshape(b,8192).astype('f4') for i,l in((0,w),(1,h)));return cv2.remap(im,x,y,cv2.INTER_CUBIC,borderMode=cv2.BORDER_WRAP).reshape(-1,3)[:n].astype('f4')/255
 def jpg(a,q):t=io.BytesIO();Image.fromarray(a).save(t,'JPEG',quality=q,subsampling=0 if q>90 else 2);return t.getvalue()
 
 def cat(name):
-    J=PESAWAT[name];print(name);g,acc=buka(os.path.join(SRC,name+'.glb'));bag=[];lain=[]
+    global S
+    J=PESAWAT[name];S=J.get('S',320);print(name);f=os.path.join(SRC,name+'.glb');g,acc=buka(f);bag=[];lain=[];induk={c:x for x in g['nodes'] for c in x.get('children',[])};asal=J.get('asal');UL=[];KL=[];MT=[]
+    ikut=lambda m:'baseColorTexture' in m.get('pbrMetallicRoughness',{}) and 'emissiveTexture' not in m and 'alphaMode' not in m # yang menyala dan tembus pandang tetap punya bahan sendiri
     for i,x in enumerate(g['nodes']):
-        r,t=letak(x)
+        r,t=letak(x,induk.get(i))
         for j,q in enumerate(g['meshes'][x['mesh']]['primitives']):
             I=acc(q['indices']).reshape(-1,3);p=acc(q['attributes']['POSITION'])@r.T+t
-            if q['material']==0 or x['name']=='gearUp':bag.append((i,j,x['name'],p[I],satuan(acc(q['attributes']['NORMAL'])@r.T)[I]))
+            m=g['materials'][q['material']]
+            if asal:
+                if ikut(m):
+                    bag.append((i,j,x['name'],p[I],satuan(acc(q['attributes']['NORMAL'])@r.T)[I]));UL.append(acc(q['attributes']['TEXCOORD_0'])[I]);MT.append(np.full(len(I),q['material']));KL.append(np.full(len(I),.5 if x['name']=='gearDown' else .35 if m.get('name','').startswith(J['dalam']) else 1.))
+                elif 'alphaMode' not in m and not x['name'].startswith(('flame','gearDown')):lain.append(p[I])
+            elif q['material']==0 or x['name']=='gearUp':bag.append((i,j,x['name'],p[I],satuan(acc(q['attributes']['NORMAL'])@r.T)[I]))
             elif not x['name'].startswith(('flame','gearDown','canopy','cockpit')):lain.append(p[I])
     P=np.concatenate([b[3] for b in bag]);N=np.concatenate([b[4] for b in bag]);idb=np.concatenate([np.full(len(b[3]),n) for n,b in enumerate(bag)]);nama=[b[2] for b in bag]
-    semua=np.concatenate([P,*lain]);M=trimesh.Trimesh(semua.reshape(-1,3),np.arange(len(semua)*3).reshape(-1,3),process=False)
+    jala=lambda a:trimesh.Trimesh(a.reshape(-1,3),np.arange(len(a)*3).reshape(-1,3),process=False);roda=np.array([n=='gearDown' for n in nama])[idb];M=jala(np.concatenate([P[~roda],*lain]));skala=np.concatenate(KL) if asal else np.ones(len(P))
     c=P.mean(1);fn=satuan(np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]));fn*=np.sign((fn*N.mean(1)).sum(1,keepdims=True))+(1e-9)
-    lihat=sinar(M,c,fn,48,0)>.03;uv,ppm=bongkar(P,lihat)
+    k=skala==1;k[k]=sinar(M,c[k],fn[k],48,0)<=.03;skala[k]=.3;uv,ppm=bongkar(P,skala)
+    if asal:UL=np.concatenate(UL);MT=np.concatenate(MT);T0,B0=arah_uv(P,UL);T1,B1=arah_uv(P,uv);SUMBER={m:{k:gambar_asal(f,g,d[k]['index']) for d in(g['materials'][m],g['materials'][m]['pbrMetallicRoughness']) for k in('baseColorTexture','normalTexture','metallicRoughnessTexture') if k in d} for m in np.unique(MT)};namab=np.array([m.get('name','') for m in g['materials']],object)
     # bayangan celah dan tepi tajam dihitung di seperempat ukuran, cukup halus
     r4=R//4;m4,no4=raster(uv,np.concatenate([P,N],-1),r4);k4=no4>=0;p4=m4[k4][:,:3];n4=satuan(m4[k4][:,3:]);ao=np.ones((r4,r4),'f4');ao[k4]=sinar(M,p4,n4,64,1.6)
+    if roda.any():k=roda[no4[k4]];q=ao[k4];q[k]=sinar(jala(np.concatenate([P,*lain])),p4[k],n4[k],64,1.6);ao[k4]=q
     e={};key=np.round(P,3)
     for i in range(len(P)):
         for a,b in((0,1),(1,2),(2,0)):e.setdefault(tuple(sorted((tuple(key[i,a]),tuple(key[i,b])))),[]).append(i)
@@ -141,9 +160,9 @@ def cat(name):
     AO,TC,TK=np.clip(besar(ao),0,1),besar(tepi[0]),besar(tepi[1]);del isi
     # pola
     lo,hi=P.reshape(-1,3).min(0),P.reshape(-1,3).max(0);W=Pola(lo,hi,sum(map(ord,name)));J['pola'](W);W.siap();D=Derau(7)
-    at,no=raster(uv,np.concatenate([P,N],-1),R);ada=no>=0;ix=np.flatnonzero(ada);warna=np.zeros((R*R,3),'f4');tinggi=np.zeros(R*R,'f4');orm=np.zeros((R*R,2),'f4')
+    at,no=raster(uv,np.concatenate([P,N]+([UL] if asal else []),-1),R);na=at.shape[-1];miring=np.zeros((R*R,2),'f4') if asal else None;ada=no>=0;ix=np.flatnonzero(ada);warna=np.zeros((R*R,3),'f4');tinggi=np.zeros(R*R,'f4');orm=np.zeros((R*R,2),'f4')
     for s in np.array_split(ix,24):
-        a=at.reshape(-1,6)[s];p=a[:,:3];n=satuan(a[:,3:]);samping=np.abs(n[:,0])>J.get('batas',.62);arah=np.where(samping,np.where(n[:,0]>0,2,3),np.where(n[:,1]>0,0,1))
+        a=at.reshape(-1,na)[s];p=a[:,:3];n=satuan(a[:,3:6]);samping=np.abs(n[:,0])>J.get('batas',.62);arah=np.where(samping,np.where(n[:,0]>0,2,3),np.where(n[:,1]>0,0,1))
         L={k:np.zeros((len(s),4) if k=='cap' else len(s),'f4') for k in('celah','paku','nada','cap','pita')}
         for j,k in enumerate(('atas','bawah','kiri','kanan')):
             m=arah==j
@@ -151,29 +170,50 @@ def cat(name):
                 for q in L:L[q][m]=W.ambil(k,q,p[m])
         if 'luar' in J:L['cap'][samping&(np.abs(p[:,0])>J['luar'])&(p[:,1]<.5)]=0 # tulisan badan jangan ikut menempel di gantungan senjata
         batas=halus(.01,.07,np.abs(np.abs(n[:,0])-J.get('batas',.62)));L['celah']*=batas;L['paku']*=batas;L['pita']*=batas # di peralihan atas-samping garisnya bergerigi, jadi dipudarkan
+        if asal: # warna, kasar, logam, dan timbul dari gambar lama; timbulnya diputar ke arah UV yang baru
+            t=no.ravel()[s];mt=MT[t];w0=np.ones((len(s),3),'f4');k0=np.full(len(s),.6,'f4');l0=np.zeros(len(s),'f4');d=np.zeros((len(s),2),'f4')
+            for m in np.unique(mt):
+                k=mt==m;q=SUMBER[m];A=lambda nm:contoh(q[nm],a[k,6:]);w0[k]=A('baseColorTexture')
+                if 'metallicRoughnessTexture' in q:z=A('metallicRoughnessTexture');k0[k]=z[:,1];l0[k]=z[:,2]
+                if 'normalTexture' in q:z=A('normalTexture')*2-1;d[k]=z[:,:2]/np.maximum(z[:,2:],.2)
+            dv=T0[t]*d[:,:1]+B0[t]*d[:,1:];miring[s]=np.stack([(dv*T1[t]).sum(1),(dv*B1[t]).sum(1)],-1);L.update(asal=w0,kasar0=k0,logam0=l0,alur=np.clip(np.hypot(*d.T)*1.6-.12,0,1),bahan=namab[mt],roda=roda[t],luar=~np.array([n.startswith(J['dalam']) for n in namab])[mt])
         x=dict(p=p,n=n,ao=AO.ravel()[s],tc=TC.ravel()[s],tk=TK.ravel()[s],D=D,node=np.array(nama,object)[idb[no.ravel()[s]]],**L);w,h,k,l=J['cat'](x);warna[s]=w;tinggi[s]=h;orm[s]=np.stack([k,l],-1)
+        if 'dicat' in x:miring[s[x['dicat']]]=0 # timbul lama cuma dipakai di bagian yang tidak dicat ulang
     del at
     isi=edt(~ada,return_distances=False,return_indices=True);t=tuple(isi);warna=warna.reshape(R,R,3)[t];tinggi=tinggi.reshape(R,R)[t];orm=orm.reshape(R,R,2)[t];del isi,t
-    gy,gx=np.gradient(tinggi*ppm);m=~ada;gx[m]=gy[m]=0;n=np.stack([-gx,gy,np.ones_like(gx)],-1);n=satuan(cv2.resize(n,(R//2,R//2),interpolation=cv2.INTER_AREA))
+    gy,gx=np.gradient(tinggi*ppm);m=~ada;gx[m]=gy[m]=0;n=np.stack([-gx,gy,np.ones_like(gx)],-1);n[...,:2]+=miring.reshape(R,R,2) if asal else 0;n=satuan(cv2.resize(n,(R//2,R//2),interpolation=cv2.INTER_AREA))
     O=cv2.resize(np.dstack([AO,orm]).astype('f4'),(R//2,R//2),interpolation=cv2.INTER_AREA);b8=lambda a:np.clip(a*255+.5,0,255).astype('u1')
-    gambar=[jpg(b8(warna),90),jpg(b8(n*.5+.5),93),jpg(b8(O),90)]
+    q=J.get('mutu',90);gambar=[jpg(b8(warna),q),jpg(b8(n*.5+.5),q+3),jpg(b8(O),q)]
     # tulis GLB: node dan segitiga lama, UV dan gambar baru
-    bin=bytearray();V=[];AC=[]
+    bin=bytearray();V=[];AC=[];bv0=g['bufferViews']
     def view(b,t=None):
         bin.extend(bytes(-len(bin)%4));V.append({'buffer':0,'byteOffset':len(bin),'byteLength':len(b),**({'target':t} if t else{})});bin.extend(b);return len(V)-1
     def tambah(a,ct,ty,t):
         x={'bufferView':view(a.tobytes(),t),'componentType':ct,'count':len(a),'type':ty}
         if ty=='VEC3':x['min'],x['max']=a.min(0).tolist(),a.max(0).tolist()
         AC.append(x);return len(AC)-1
+    pakai=sorted({q['material'] for i,x in enumerate(g['nodes']) for j,q in enumerate(g['meshes'][x['mesh']]['primitives'])} - {g['meshes'][g['nodes'][b[0]]['mesh']]['primitives'][b[1]]['material'] for b in bag})
     akhir=np.cumsum([0]+[len(b[3]) for b in bag]);UV={(b[0],b[1]):uv[akhir[n]:akhir[n+1]] for n,b in enumerate(bag)}
     for i,x in enumerate(g['nodes']):
         for j,q in enumerate(g['meshes'][x['mesh']]['primitives']):
             A={k:acc(v) for k,v in q['attributes'].items()};I=acc(q['indices']).ravel()
             if (i,j) in UV:
                 v=np.concatenate([A['POSITION'][I],A['NORMAL'][I],UV[i,j].reshape(-1,2)],1).astype('f4');u,I=np.unique(v,axis=0,return_inverse=True);A=dict(POSITION=u[:,:3].copy(),NORMAL=u[:,3:6].copy(),TEXCOORD_0=u[:,6:].copy())
-            if (i,j) in UV:q['material']=0
+            q['material']=(0 if (i,j) in UV else pakai.index(q['material'])+1) if asal else 0 if (i,j) in UV else q['material']
             q['attributes']={k:tambah(v,5126,f'VEC{v.shape[1]}',34962) for k,v in A.items()};q['indices']=tambah(I.ravel().astype('u4'),5125,'SCALAR',34963)
-    g['images']=[{'bufferView':view(b),'mimeType':'image/jpeg'} for b in gambar];m=g['materials'][0];m['occlusionTexture']={'index':2};m['name']='cat';bin.extend(bytes(-len(bin)%4))
+    if asal: # bahan 0 = cat, sisanya yang masih dipakai saja beserta gambarnya
+        B0,g0=open(f,'rb').read(),json.loads(json.dumps(g));B0=B0[28+struct.unpack('<I',B0[12:16])[0]:];tx=[]
+        def pindah(d):
+            for k,v in d.items():
+                if k.endswith('Texture'):
+                    o=g0['images'][g0['textures'][v['index']]['source']]
+                    if v['index'] not in tx:tx.append(v['index']);w=bv0[o['bufferView']];gambar.append((B0[w.get('byteOffset',0):w.get('byteOffset',0)+w['byteLength']],o['mimeType']))
+                    v['index']=3+tx.index(v['index'])
+                elif isinstance(v,dict):pindah(v)
+            return d
+        g['materials']=[{'name':'cat','doubleSided':True,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicRoughnessTexture':{'index':2}},'normalTexture':{'index':1}}]+[pindah(g['materials'][i]) for i in pakai]
+        g['textures']=[{'source':i,'sampler':0} for i in range(len(gambar))];g['samplers']=[{'minFilter':9987,'magFilter':9729}]
+    g['images']=[{'bufferView':view(b[0]),'mimeType':b[1]} if isinstance(b,tuple) else {'bufferView':view(b),'mimeType':'image/jpeg'} for b in gambar];m=g['materials'][0];m['occlusionTexture']={'index':2};m['name']='cat';bin.extend(bytes(-len(bin)%4))
     g.update(accessors=AC,bufferViews=V,buffers=[{'byteLength':len(bin)}]);j=json.dumps(g).encode();j+=b' '*(-len(j)%4);os.makedirs(OUT,exist_ok=True)
     open(os.path.join(OUT,name+'.glb'),'wb').write(struct.pack('<4sII',b'glTF',2,28+len(j)+len(bin))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(bin),b'BIN\0')+bin)
     import resource;print(f'  {len(bin)/1e6:.1f} MB, memori {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e6:.1f} GB')
@@ -336,6 +376,48 @@ def pola_f35(W):
 def cat_f35(x): # satu warna, ciri khasnya pita pelapis lebih terang di sepanjang sambungan panel
     w,h,r,m=dasar(x,lin(104,109,113),lin(99,104,108),(1.6,1.6,2.4),.5,kotor=.6,logam=.42,kasar=.44,bawah=lin(106,111,114))
     w,r=jelaga(w,r,x,-3.3,-4.6,0,.9,.4);a=x['pita']*.5*(1-np.clip(x['celah']*1.5,0,1));w=w*(1-a)[:,None]+lin(132,134,131)*a[:,None];r=r+a*.1;w,r=tempel(w,r,x);return w,h,r,m
-PESAWAT={'jet':dict(pola=pola_jet,cat=cat_jet,batas=.72),'f14':dict(pola=pola_f14,cat=cat_f14,luar=2.4),'f16':dict(pola=pola_f16,cat=cat_f16,luar=1.0),'f18':dict(pola=pola_f18,cat=cat_f18,luar=1.45),'f35':dict(pola=pola_f35,cat=cat_f35,luar=2.0)}
+def rawat(x,gelap=1.,kotor=1.,jenuh=1.,kasar=None,logam=None): # gambar lama dipertahankan, ditambah umur: kotoran searah angin, tepi aus, celah gelap
+    p,D=x['p'],x['D'];w=x['asal'];L=w.mean(1,keepdims=True);w=np.clip(L+(w-L)*jenuh,0,1)*gelap;u=x['luar']*1.;ud=u*~x['roda']
+    alir=D(p,(.05,.05,1.1),9)*.6+D(p,(.016,.016,.5),21)*.4;awan=D(p,.55,60);butir=D(p,.02,5);sudut=np.clip(1-x['tk']/.05,0,1)
+    noda=halus(.5,2.2,D(p,(.16,.16,1.5),44))*ud
+    nada=1+ud*(awan*.022+alir*.03*kotor)+butir*.012*u-.13*noda*kotor;nada*=1-.16*kotor*np.clip(sudut+.8*x['alur'],0,1)*u;nada*=.68+.32*np.clip(x['ao']*1.25,0,1)
+    aus=halus(.014,.003,x['tc']+.006*D(p,.05,77))*halus(-.2,.9,D(p,.12,31))*ud;w=w*nada[:,None];w=w*(1-.4*aus)[:,None]+lin(172,173,170)*(.4*aus)[:,None]
+    r=(x['kasar0'] if kasar is None else kasar(x))+u*(alir*.03*kotor+awan*.02+butir*.015+.10*noda+.08*x['alur']);return w,butir*.00003*u,np.clip(r,.16,.95),x['logam0'] if logam is None else logam(x)
+def cat_mig29(x): # catnya asli kepucatan: digelapkan, warnanya dikuatkan, jelaga di depan nosel dan di belakang lubang meriam
+    w,h,r,m=rawat(x,.84,1.5,1.45);w,r=jelaga(w,r,x,-2.6,-4.3,.2,1.6,.45);p=x['p'];a=halus(7.2,6.6,p[:,2])*halus(3.6,6.2,p[:,2])*halus(.28,.1,np.abs(p[:,0]-.72-.08*(6.6-p[:,2])))*(p[:,1]>.05)*.4;return w*(1-a)[:,None]+lin(52,50,48)*a[:,None],h,r+.1*a,m
+def cat_su57(x):w,h,r,m=rawat(x,.96,1.,1.05);p=x['p'];g=halus(-2.2,-3.4,p[:,2])*(np.abs(np.abs(p[:,0])-1.45)<.75)*(x['asal'].mean(1)<.3);b=x['D'](p,(.15,.15,.25),3);return w*(1+g[:,None]*np.stack([.28+.2*b,.1*b,-.12-.1*b],-1)),h,r,m # nosel: biru dan cokelat bekas panas
+def cat_f15(x):
+    mesin=x['bahan']=='engine_l.0';w,h,r,m=rawat(x,.95,1.25,1.05,lambda x:np.where(mesin,.42,.47+.12*(.45-x['asal'].mean(1))),lambda x:np.where(mesin,.75,.12*x['luar'])*1.);w,r=jelaga(w,r,x,-3.9,-5.3,.1,1.35,.35);return w,h,r,m
+def bintang_warna():
+    i=bintang((214,216,218));z=Image.new('RGBA',i.size);d=ImageDraw.Draw(z);d.rectangle([40,210,1200,410],fill=(34,44,78,255));d.rectangle([62,232,1178,388],fill=(214,216,218,255));d.rectangle([62,284,1178,336],fill=(150,38,36,255));d.ellipse([320,20,920,620],fill=(34,44,78,255))
+    P=lambda r:[(620+r*np.sin(q),320-r*np.cos(q)) for q in np.arange(10)*np.pi/5];p,q=P(285),P(285*.382);d.polygon([(p if j%2==0 else q)[j] for j in range(10)],fill=(214,216,218,255));return z
+def pola_sr71(W):
+    PUTIH,MERAH=(206,208,208),(152,40,34);gigi=lambda a,b,n,d:[(a[0]+(b[0]-a[0])*t+(d[0] if i%2 else 0),a[1]+(b[1]-a[1])*t+(d[1] if i%2 else 0)) for i,t in enumerate(np.linspace(0,1,n))]
+    for s in(1,-1):
+        f=lambda q:[(z,s*x) for z,x in q]
+        for k in('atas','bawah'):
+            for q,m in((((5.3,1.9),(3.3,3.0),(-5.8,3.25),(-5.8,1.45)),1.9),(((3.2,5.25),(-2.2,6.1),(-6.1,5.9),(-6.1,5.2)),1.9),(((-2.6,6.1),(-5.9,7.9),(-6.2,7.9),(-6.1,5.95)),1.6),(((-5.9,1.3),(-5.9,3.2),(-7.35,2.75),(-7.9,.95)),1.5),(((-7.75,1.0),(-7.4,2.7),(-8.6,2.6),(-9.1,1.0)),2),(((-6.35,5.3),(-6.25,7.9),(-7.5,7.7),(-7.9,5.5)),2)):W.panel(k,f(q),m,dalam=.12)
+            W.panel(k,f(((3.2,3.5),(3.2,5.0),(-7.1,5.0),(-7.1,3.5))),1.5,dalam=.15)
+            for a,b,n,d in(((5.75,1.75),(3.45,3.0),14,(-.32,-.18)),((-2.1,6.0),(-6.1,8.2),22,(-.18,-.34)),((3.3,5.0),(-2.0,6.0),24,(-.1,-.3)),((21,.18),(13.2,1.72),36,(-.1,-.3)),((13,1.78),(5.9,1.8),30,(0,-.32))):W.garis(k,f(gigi(a,b,n,d)),.008,200,paku=False) # baji penyerap radar di tepi
+        W.panel('atas',f(((13.3,.03),(13.3,1.3),(-5.5,1.15),(-5.5,.03))),1.7,dalam=.2);W.panel('bawah',f(((19,.02),(13.5,1.3),(-6.2,1.25),(-6.2,.03))),1.8,dalam=.2);W.panel('atas',f(((20,.03),(18.2,.5),(17.8,.5),(18,.03))),1.2)
+        for z in(2.4,-1.2,-4.0):W.tulis('atas','NO STEP',z,s*2.1,.09,MERAH)
+    for k in('kiri','kanan'):
+        W.panel(k,((16.3,-.9),(16.3,-.1),(-6,-.1),(-6,-.9)),1.7,dalam=.25);W.panel(k,((3.2,-1.3),(3.2,-.1),(-7.1,.3),(-7.1,-1.2)),1.5);W.panel(k,((-3.6,.65),(-5.2,2.55),(-7.4,2.6),(-7.7,.65)),1.4,dalam=.1)
+        W.tulis(k,'U.S. AIR FORCE',10.9,-.42,.4,PUTIH);W.cap(k,bintang_warna(),6.9,-.42,.62);W.tulis(k,'FB',-6.3,1.95,.42,PUTIH);W.tulis(k,'17001',-6.3,1.4,.24,PUTIH);W.tulis(k,'RESCUE',14.9,-.42,.09,(176,150,60))
+    W.cap('atas',bintang_warna(),-4.6,6.35,.75);W.cap('bawah',bintang_warna(),-4.6,-6.35,.75);W.tulis('bawah','USAF',-4.6,6.35,.5,PUTIH)
+def cat_sr71(x):
+    p,D=x['p'],x['D'];k=(x['bahan']=='DefaultWhite_texture.png')&~x['roda'];x['dicat']=k;w0,h0,r0,m0=rawat(x)
+    w,h,r,m=dasar(x,lin(45,48,53),lin(54,56,59),(1.6,1.6,4),.7,geser=-.2,kotor=1.5,logam=.3,kasar=.5)
+    noda=halus(.4,1.8,D(p,(.1,.1,2.2),55));w=w*(1-.25*noda)[:,None];r=r-.16*noda # bahan bakar merembes: garis gelap mengilap
+    sayap=((np.abs(p[:,0])>1.6)&(np.abs(p[:,0])<3.25)|(np.abs(p[:,0])>5.25))&(p[:,2]<4.5)&(np.abs(x['n'][:,1])>.8);h=h+sayap*.0016*np.sin(p[:,0]*2*np.pi/.11) # kulit sayap bergelombang, ciri khas SR-71
+    a=halus(-4.2,-7.2,p[:,2])*halus(1.05,.85,np.abs(np.abs(p[:,0])-4.22))*(.75+.25*D(p,(.12,.12,.6),3));a=np.clip(a,0,1)*.6;w=w*(1-a)[:,None]+lin(88,78,68)*a[:,None];m=m*(1-a)+.8*a
+    # garis merah batas injak: dihitung langsung di ruang 3D karena melintasi lengkung badan
+    q=np.stack([p[:,2],np.abs(p[:,0])],-1);j=np.full(len(p),9.);ttk=np.array([(4.9,-.1),(4.9,.5),(3.9,1.55),(-5.6,1.55),(-6.9,3.1)])
+    for a,b in zip(ttk,ttk[1:]):t=np.clip((q-a)@(b-a)/((b-a)@(b-a)),0,1)[:,None];j=np.minimum(j,np.linalg.norm(q-a-t*(b-a),axis=1))
+    e=halus(.026,.020,j)*(x['n'][:,1]>.05)*(.75+.25*D(p,.06,91));e=np.clip(e,0,1);w=w*(1-e)[:,None]+lin(152,40,34)*e[:,None]
+    w,r=tempel(w,r,x,.7);K=k[:,None];return np.where(K,w,w0),np.where(k,h,h0),np.where(k,np.clip(r,.22,.95),r0),np.where(k,m,m0)
+PESAWAT={'jet':dict(pola=pola_jet,cat=cat_jet,batas=.72),'f14':dict(pola=pola_f14,cat=cat_f14,luar=2.4),'f16':dict(pola=pola_f16,cat=cat_f16,luar=1.0),'f18':dict(pola=pola_f18,cat=cat_f18,luar=1.45),'f35':dict(pola=pola_f35,cat=cat_f35,luar=2.0),
+ 'mig29':dict(asal=1,dalam=('-',),pola=lambda W:None,cat=cat_mig29),'su57':dict(asal=1,dalam=('-',),pola=lambda W:None,cat=cat_su57),'f15':dict(asal=1,mutu=83,dalam=('cock','seats'),pola=lambda W:None,cat=cat_f15),
+ 'sr71':dict(asal=1,dalam=tuple('DefaultWhite'+e for e in('_a','_c','_d','_e','_f','_h','_i','_m','_o','_p','_r','_s','_tr','_v')),pola=pola_sr71,cat=cat_sr71,batas=.45,S=200)}
 if __name__=='__main__':
     for k in sys.argv[1:] or PESAWAT:cat(k);periksa(k)

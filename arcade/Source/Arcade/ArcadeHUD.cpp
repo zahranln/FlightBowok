@@ -75,7 +75,7 @@ void AArcadeHUD::DrawHUD()
 	if (J.agl < 600) Tulis(FString::Printf(TEXT("tanah %.0f m"), J.agl), X + 430 * S, Y + 46 * S, S, 0, J.agl < 120 && J.sink > 15 ? Merah : Hijau);
 	Tulis(FString::Printf(TEXT("%s   GAS %.0f%%%s%s"), *P->NamaJet(), J.thr * 100, J.ab > .1 ? TEXT("   AFTERBURNER") : TEXT(""), J.gear > .5 ? TEXT("   RODA") : TEXT("")), X, H - 60 * S, 1.2f * S, .5f, Putih);
 	if (!P->Kabar.IsEmpty()) Tulis(P->Kabar, X, H * .3f, 2 * S, .5f, Merah);
-	else if (J.goyang > .5) Tulis(TEXT("STALL, turunkan hidung dan tambah gas"), X, H * .3f, 1.6f * S, .5f, Merah);
+	else if (J.goyang > .5) Tulis(TEXT("STALL, turunkan hidung dan tambah gas"), X, H * .3f, 2.2f * S, .5f, Merah);
 	if (P->bBantuan)
 	{
 		const TCHAR* Baris[] = {TEXT("W S  dongak, tunduk      A D  miring      Q E  belok"), TEXT("X Z  gas      Spasi  afterburner      B  rem      T  manuver ekstrem"), TEXT("1 - 9  ganti pesawat      C  kamera      P  kamera lurus lagi      G  roda      F  sayap F-14"), TEXT("Mouse kiri ditahan  lihat sekeliling      R  ulang di udara      L  mulai di landasan      H  tutup bantuan ini      Esc  menu dan setelan"), TEXT("Xbox: stik kiri terbang, stik kanan lihat (ditekan: lurus lagi), RT LT gas, A afterburner, B rem, X roda, Y kamera, LB RB belok, Start menu")};

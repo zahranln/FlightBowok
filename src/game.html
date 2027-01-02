@@ -514,7 +514,7 @@ function step(j,c,dt,ground){
   // hidung jauh mendongak: jet berputar mengelilingi arah terbangnya, lebih pelan, bukan mengelilingi badannya
   const hi=clamp((a-.5)/.2,0,1),rs=c.roll*3.4*rr*ar*(1-.7*hi),r=rs*(1-hi+hi*Math.cos(a)),y=c.yaw*(.28+.5*ns*Math.max(man,1-qa))*as2+b*1.6*Math.max(as2,jatuh)-rs*hi*Math.sin(a);
   q+=go*(.16*Math.sin(t*5.3)+.1*Math.sin(t*8.9));
-  j.q+=(q-j.q)*Math.min(1,dt*6);j.r+=(r+go*(.75*Math.sin(t*3.1)+.5*Math.sin(t*7.3))-j.r)*Math.min(1,dt*7);j.y+=(y+go*.14*Math.sin(t*4.3)-j.y)*Math.min(1,dt*5);
+  j.q+=(q-j.q)*Math.min(1,dt*6);j.r+=(r+go*(.75*Math.cos(t*3.1)+.5*Math.cos(t*7.3))-j.r)*Math.min(1,dt*7);j.y+=(y+go*.14*Math.sin(t*4.3)-j.y)*Math.min(1,dt*5);
   if(!j.ground){
     let f=rot(j.f,L,-j.q*dt),u=rot(j.u,L,-j.q*dt);u=rot(u,f,j.r*dt);f=rot(f,u,j.y*dt);
     j.f=norm(f);j.u=norm(add(u,j.f,-dot(u,j.f)));

@@ -307,7 +307,7 @@ void AJetPawn::Uji(float Dt)
 		const float Miring = (float)Fisika::Cross(J.u, J.f).z;
 		J.v = Fisika::Norm(J.v) * 50;
 		Kiri = FMath::Min(Kiri, Miring); Kanan = FMath::Max(Kanan, Miring);
-		if (Lama - Dt <= 8 && Lama > 8) UE_LOG(LogUji, Display, TEXT("stall: goyang %.2f, sayap oleng %.0f sampai %.0f derajat%s"), J.goyang, FMath::RadiansToDegrees(FMath::Asin(Kiri)), FMath::RadiansToDegrees(FMath::Asin(Kanan)), J.goyang > .5 && Kanan - Kiri > .1f ? TEXT("") : TEXT(" GAGAL"));
+		if (Lama - Dt <= 8 && Lama > 8) UE_LOG(LogUji, Display, TEXT("stall: goyang %.2f, sayap oleng %.0f sampai %.0f derajat%s"), J.goyang, FMath::RadiansToDegrees(FMath::Asin(Kiri)), FMath::RadiansToDegrees(FMath::Asin(Kanan)), J.goyang > .5 && Kiri < -.05f && Kanan > .05f ? TEXT("") : TEXT(" GAGAL"));
 	}
 	if (Adegan >= 0)
 	{

@@ -102,7 +102,7 @@ inline Tabrak Langkah(Jet& j, const Kendali& c, double dt, double tanah, const P
 	const double hi = Jepit((a - .5) / .2, 0, 1), rs = c.roll * 3.4 * P.rr * ar * (1 - .7 * hi), r = rs * (1 - hi + hi * std::cos(a)), y = c.yaw * (.28 + .5 * ns * std::max(man, 1 - qa)) * as2 + b * 1.6 * std::max(as2, jatuh) - rs * hi * std::sin(a);
 	q += go * (.16 * std::sin(t * 5.3) + .1 * std::sin(t * 8.9));
 	j.q += (q - j.q) * std::min(1., dt * 6);
-	j.r += (r + go * (.75 * std::sin(t * 3.1) + .5 * std::sin(t * 7.3)) - j.r) * std::min(1., dt * 7);
+	j.r += (r + go * (.75 * std::cos(t * 3.1) + .5 * std::cos(t * 7.3)) - j.r) * std::min(1., dt * 7);
 	j.y += (y + go * .14 * std::sin(t * 4.3) - j.y) * std::min(1., dt * 5);
 	if (!j.ground)
 	{

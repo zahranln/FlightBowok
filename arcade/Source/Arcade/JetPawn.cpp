@@ -1,5 +1,6 @@
 #include "JetPawn.h"
 #include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Glb.h"
@@ -10,6 +11,8 @@
 #include "Misc/Paths.h"
 #include "Peta.h"
 #include "ProceduralMeshComponent.h"
+#include "RHI.h"
+#include "RenderCore.h"
 #include "Rinci.h"
 #include "UnrealClient.h"
 
@@ -31,6 +34,7 @@ void AJetPawn::BeginPlay()
 	Pilih(0);
 	Mulai(false);
 	bUji = FParse::Param(FCommandLine::Get(), TEXT("uji"));
+	bRinci = FParse::Param(FCommandLine::Get(), TEXT("rinci"));
 }
 
 FString AJetPawn::NamaJet() const { return UTF8_TO_TCHAR(Fisika::Semua[Nomor].Nama); }
@@ -229,14 +233,15 @@ void AJetPawn::Uji(float Dt)
 		Tunduk = A.Tunduk;
 		J.ab = A.Ab;
 		if (A.bGerak) { J.q = .6 * FMath::Sin(Lama * 5); J.r = 2 * FMath::Sin(Lama * 3); J.y = .15 * FMath::Sin(Lama * 4); } // semua sirip bergerak terus
-		if (Lama > 5) { Gambar++; Waktu += GetWorld()->GetDeltaSeconds(); } // 5 detik pertama: tunggu tekstur, awan, dan terang layar
+		if (Lama > 5 && Lama < 8) { Gambar++; Waktu += GetWorld()->GetDeltaSeconds(); CpuGame += FPlatformTime::ToMilliseconds(GGameThreadTime); CpuGambar += FPlatformTime::ToMilliseconds(GRenderThreadTime); Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); } // 5 detik pertama: tunggu tekstur, awan, dan terang layar
 		if (Gambar && Lama - Dt <= 8 && Lama > 8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Uji") / (FString(A.Nama) + TEXT(".png")), true, false);
+		if (bRinci && Lama - Dt <= 8.5f && Lama > 8.5f) GEngine->Exec(GetWorld(), TEXT("ProfileGPU")); // rincian waktu GPU per tahap, masuk log
 		if (Lama < 9) return;
 		float Geser = 0; // jarak terjauh sirip, sayap, dan nosel dari engselnya
 		for (const auto& B : Bagian) Geser = FMath::Max(Geser, (float)FVector::Dist(B.Value->GetRelativeLocation(), Asal[B.Key].GetLocation()));
-		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps, %s, sirip bergeser %.2f cm%s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), bJatuh ? *Kabar : TEXT("terbang"), Geser, Geser > 1 ? TEXT(" GAGAL") : TEXT(""));
+		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps (GPU %.1f, CPU game %.1f, CPU gambar %.1f ms), %s, sirip bergeser %.2f cm%s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), Gpu / FMath::Max(Gambar, 1), CpuGame / FMath::Max(Gambar, 1), CpuGambar / FMath::Max(Gambar, 1), bJatuh ? *Kabar : TEXT("terbang"), Geser, Geser > 1 ? TEXT(" GAGAL") : TEXT(""));
 	}
-	Lama = Waktu = 0;
+	Lama = Waktu = CpuGame = CpuGambar = Gpu = 0;
 	Gambar = 0;
 	if (++Adegan >= UE_ARRAY_COUNT(Semua)) { FPlatformMisc::RequestExit(false); Adegan = 0; return; }
 	const FAdegan& A = Semua[Adegan];

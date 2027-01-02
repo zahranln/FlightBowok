@@ -44,5 +44,6 @@ private:
 	// mode uji (-uji di baris perintah): nomor adegan, lama adegan, jumlah gambar dan waktu untuk menghitung fps
 	bool bUji = false;
 	int32 Adegan = -1, Gambar = 0;
-	float Lama = 0, Waktu = 0;
+	float Lama = 0, Waktu = 0, CpuGame = 0, CpuGambar = 0, Gpu = 0; // tiga yang terakhir dalam milidetik, dijumlah lalu dirata-rata
+	bool bRinci = false; // -rinci: waktu GPU tiap tahap ikut ditulis ke log
 };

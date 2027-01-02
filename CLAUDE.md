@@ -12,7 +12,7 @@ Simulator jet tempur (F-22, F-14, F-15, F-16, F-18, F-35, MiG-29, Su-57, SR-71) 
 - `jet/cat_arcade.py`: cat pesawat mode arcade UE4, menulis `arcade/Model/*.glb` dari `src/*.glb`. Bentuknya sama persis (`periksa()`), cuma UV dan gambarnya baru: warna 8192, timbul dan ORM 4096. Sekitar 3 menit dan memori 9,5 GB per pesawat, jadi satu-satu; `UKURAN=4096` untuk coba cepat. Garis panel dan tulisan di `pola_*`, warna di `cat_*`, koordinat meter sama dengan GLB-nya. MiG-29, Su-57, F-15 mempertahankan gambar lamanya (`rawat()`); semua bahannya digabung jadi satu atlas, kecuali yang menyala dan tembus pandang. Kalau `src/*.glb` berubah, jalankan ulang.
 - `jet/sirip.py`: memotong flap, aileron, dan kemudi ekor tegak jadi node sendiri. Dipanggil otomatis di akhir ketiga skrip build; garis engselnya di `S`.
 - `src/medan/`: bentuk tanah Jawa (36 MB PNG), dibaca lewat `medan://` di `src/main.js`. Hasil `node unduh-medan.js`. Tingkatnya harus sama dengan `up()` di `game.html`.
-- `arcade/`: mode arcade di Unreal Engine 4.27 (C++), peta kepulauan karangan sendiri. Belum pernah dikompilasi di Unreal, lihat bagian Arcade.
+- `arcade/`: mode arcade di Unreal Engine 4.27 (C++), peta kepulauan karangan sendiri. Lihat bagian Arcade.
 - `test/uji.js`: uji fisika. `rakit.js`: merakit `build/` dan `FlightBowok.html`.
 
 Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakter.
@@ -22,7 +22,7 @@ Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakt
 
 ## Arcade (`arcade/`, UE 4.27)
 - `Fisika.h` = salinan `step()`, `Data.inl` = salinan `JETS`. Sesudah mengubah salah satunya di `game.html`: samakan `Fisika.h`, jalankan `node arcade/data.js`, lalu `node arcade/uji/uji.js` (butuh g++).
-- `Halus.h` (menghaluskan model), `Rinci.h` (nosel baru), `Peta.h` (bentuk pulau), dan `Fisika.h` sengaja tanpa Unreal supaya bisa diuji di cloud. Sisanya hanya bisa dikompilasi di PC yang ada Unreal.
+- `Halus.h` (menghaluskan model), `Rinci.h` (nosel baru), `Peta.h` (bentuk pulau), `Awan.h` (pola gumpalan awan), dan `Fisika.h` sengaja tanpa Unreal supaya bisa diuji di cloud. Sisanya hanya bisa dikompilasi di PC yang ada Unreal.
 - Model dibaca langsung dari `arcade/Model/<file>.glb` kalau ada, kalau tidak dari `src/`, lalu dihaluskan waktu dimuat (`Glb.cpp`). Tidak ada import `.uasset`.
 - Bahan (material) ditulis di `Content/Python/bahan.py`, dibuat Unreal sendiri waktu editor dibuka. Cek HLSL-nya: `python3 arcade/uji/bahan.py` (butuh glslang-tools).
 - Uji di Unreal: `UE4Editor.exe Arcade.uproject -game -uji -RenderOffScreen -nosound -unattended -log`. Gambarnya di `arcade/Saved/Uji`, fps-nya di `arcade/Saved/Logs`.

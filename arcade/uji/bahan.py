@@ -4,7 +4,7 @@ import os, re, subprocess, sys, tempfile, types
 DI = os.path.dirname(os.path.abspath(__file__))
 SEMUA = []
 # keluaran tiap jenis node: banyak angka
-LEBAR = {'WorldPosition': 3, 'CameraPositionWS': 3, 'VertexNormalWS': 3, 'CameraVectorWS': 3, 'TextureCoordinate': 2, 'Time': 1, 'PerInstanceRandom': 1, 'ScalarParameter': 1, 'VectorParameter': 3}
+LEBAR = {'WorldPosition': 3, 'CameraPositionWS': 3, 'VertexNormalWS': 3, 'CameraVectorWS': 3, 'TextureCoordinate': 2, 'Time': 1, 'PerInstanceRandom': 1, 'ScalarParameter': 1, 'VectorParameter': 3, 'TextureObjectParameter': 'pola'}
 
 
 class Benda:
@@ -21,6 +21,8 @@ class Benda:
 def lebar(n, jalan):
     if n.jenis == 'TextureSampleParameter2D':
         return {'RGB': 3, 'R': 1, 'G': 1, 'B': 1, 'A': 1}[jalan]
+    if jalan in ('NormAltitudeInLayer', 'ConservativeDensity'):
+        return {'CloudSampleAttribute': 1, 'VolumetricAdvancedMaterialInput': 3}[n.jenis]
     assert jalan == '', (n.jenis, jalan)
     if n.jenis == 'Custom':
         return n.sifat['output_type']
@@ -35,6 +37,8 @@ def sambung(a, ja, b, jb):
     lebar(a, ja)
     if b.jenis == 'Custom':
         assert jb in [i.sifat['input_name'] for i in b.sifat['inputs']], jb
+    if b.jenis == 'VolumetricAdvancedMaterialOutput':
+        assert jb == 'ConservativeDensity' and lebar(a, ja) == 3
     b.masuk[jb] = (a, ja)
     return True
 
@@ -52,6 +56,8 @@ class MEL:
     @staticmethod
     def connect_material_property(n, jalan, sifat):
         w = lebar(n, jalan)
+        if sifat == 'MP_SUBSURFACE_COLOR' or jalan == '' and n.sifat.get('parameter_name') == 'Putih':
+            return w == 1
         assert w == (3 if sifat in ('MP_BASE_COLOR', 'MP_NORMAL', 'MP_EMISSIVE_COLOR') else 1), (sifat, w)
         return True
 
@@ -63,7 +69,7 @@ class Nama:  # enum: namanya sendiri
 
 u = types.ModuleType('unreal')
 u.MaterialEditingLibrary, u.LinearColor, u.load_asset, u.log, u.CustomInput = MEL, lambda *a: a, lambda j: types.SimpleNamespace(get_editor_property=lambda k: True), lambda t: None, Benda
-for k in ('MaterialProperty', 'MaterialSamplerType', 'CustomMaterialOutputType', 'BlendMode', 'TranslucencyLightingMode', 'MaterialShadingModel', 'MaterialUsage'):
+for k in ('MaterialProperty', 'MaterialSamplerType', 'CustomMaterialOutputType', 'BlendMode', 'TranslucencyLightingMode', 'MaterialShadingModel', 'MaterialUsage', 'MaterialDomain'):
     setattr(u, k, Nama())
 u.__getattr__ = lambda k: k[len('MaterialExpression'):] if k.startswith('MaterialExpression') else Benda
 u.Paths = types.SimpleNamespace(project_content_dir=lambda: os.path.join(DI, '../Content/'))
@@ -78,14 +84,17 @@ bahan.buat()
 gagal = 0
 hlsl = [(m, n) for m, n in SEMUA if n.jenis == 'Custom']
 for m, n in hlsl:
-    f = lambda w: f'float{w}' if w > 1 else 'float'
+    f = lambda w: 'Texture3D' if w == 'pola' else f'float{w}' if w > 1 else 'float'
     isi = {k: lebar(*n.masuk[k]) for k in (i.sifat['input_name'] for i in n.sifat['inputs'])}
     w = n.sifat['output_type']
     # glslang keliru mengira struct lokal yang dipakai dua kali itu rekursi, jadi dinaikkan ke luar fungsi
     kode, luar = n.sifat['code'], ''
     if kode.startswith(bahan.BISING):
         kode, luar = 'FB B;' + kode[len(bahan.BISING):], bahan.BISING.replace('} B;', '};')
-    s = luar + f"{f(w)} Node({', '.join(f(v) + ' ' + k for k, v in isi.items())})\n{{\n{kode}\n}}\n" + 'float4 main(' + ', '.join(f'{f(v)} i{i} : TEXCOORD{i}' for i, v in enumerate(isi.values())) + ') : SV_Target\n{\n' + f"{f(w)} o=Node({', '.join(f'i{i}' for i in range(len(isi)))}); return float4({'o' if w == 4 else 'o' + ',0' * (4 - w)});\n}}\n"
+    tanda = lambda n: ''.join(f', SamplerState {k}Sampler' if v == 'pola' else '' for k, v in [(n, isi[n])])
+    s = luar + f"{f(w)} Node({', '.join(f(v) + ' ' + k + tanda(k) for k, v in isi.items())})\n{{\n{kode}\n}}\n" + 'float4 main(' + ', '.join(f'{f(v)} i{i} : TEXCOORD{i}' for i, v in enumerate(isi.values()) if v != 'pola') + ') : SV_Target\n{\n' + f"{f(w)} o=Node({', '.join('tp, sp' if v == 'pola' else f'i{i}' for i, v in enumerate(isi.values()))}); return float4({'o' if w == 4 else 'o' + ',0' * (4 - w)});\n}}\n"
+    if 'pola' in isi.values():
+        s = 'Texture3D tp : register(t0); SamplerState sp : register(s0);\nfloat4 Texture3DSampleLevel(Texture3D t, SamplerState s, float3 u, float m) { return t.SampleLevel(s, u, m); }\n' + s
     with tempfile.NamedTemporaryFile('w', suffix='.frag.hlsl', delete=False) as t:
         t.write(s)
     r = subprocess.run(['glslangValidator', '-D', '-S', 'frag', '-e', 'main', '-V', '-o', os.devnull, t.name], capture_output=True, text=True)

@@ -14,6 +14,7 @@ public:
 	virtual void BeginPlay() override;
 
 private:
+	void Mendung();
 	void Pulau();
 	void Bangunan();
 
@@ -21,7 +22,7 @@ private:
 	UPROPERTY() class UDirectionalLightComponent* Matahari;
 	UPROPERTY() class USkyLightComponent* CahayaLangit;
 	UPROPERTY() class USkyAtmosphereComponent* Udara;
-	UPROPERTY() class UVolumetricCloudComponent* Awan;
+	UPROPERTY() class UVolumetricCloudComponent* Gumpalan;
 	UPROPERTY() class UExponentialHeightFogComponent* Kabut;
 	UPROPERTY() class UPostProcessComponent* Warna;
 	UPROPERTY() class UStaticMeshComponent* Laut;

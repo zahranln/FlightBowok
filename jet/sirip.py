@@ -14,6 +14,8 @@ S={
  'sr71':dict(elev=((.95,-.745,-8),(2.75,-.73,-7.55)),rud=((3.94,.96,-5.6),(3.5,2.7,-6))),
 }
 BELAKANG={'f16':-1.95,'f18':-2.46,'mig29':-2.75} # bagian badan di belakang sayap ini setinggi sayap, jadi dibatasi z-nya
+# nosel yang bisa membelok: node asal, titik engsel kiri, jari-jari yang diambil, z potongan (None: diambil utuh, kecuali batang di luar x 1,11), jari-jari kerah bulat penutup celahnya
+NOSEL={'jet':('nozzle',(.64,0,-4.3),.66,None,0),'su57':('body',(1.43,-.1,-4.83),.68,-4.83,.565)}
 UTUH={'su57','sr71'} # ekor tegaknya berputar seluruhnya, bukan cuma bagian belakang
 def belah(T,n,d): # segitiga (k,3,8) dipotong bidang n.p=d -> bagian depan, bagian belakang
     D=T[:,:,:3]@n-d;D[np.abs(D)<1e-4]=0;a=(D>=0).all(1);b=(D<=0).all(1)&~a;F=[T[a]];B=[T[b]]
@@ -43,8 +45,8 @@ def potong(name):
     def baca(i):
         a=g['accessors'][i];v=g['bufferViews'][a['bufferView']];c={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}[a['type']];return np.frombuffer(B,'<u4' if a['componentType']==5125 else '<f4',a['count']*c,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,c)
     G={} # isi tiap node yang bisa dipotong: [bahan, segitiga], di koordinat pesawat
-    for q in('body','wingL','wingR'):
-        if q in N:G[q]=[[p['material'],np.concatenate([baca(p['attributes'][z]) for z in('POSITION','NORMAL','TEXCOORD_0')],1).astype(float)[baca(p['indices']).ravel()].reshape(-1,3,8)+np.r_[N[q].get('translation',[0,0,0]),[0]*5]] for p in g['meshes'][N[q]['mesh']]['primitives']]
+    for q in('body','wingL','wingR',*(['nozzle'] if name=='jet' else [])):
+        if q in N:G[q]=[[p['material'],np.concatenate([baca(p['attributes'][z]) if z in p['attributes'] else np.zeros((g['accessors'][p['attributes']['POSITION']]['count'],2)) for z in('POSITION','NORMAL','TEXCOORD_0')],1).astype(float)[baca(p['indices']).ravel()].reshape(-1,3,8)+np.r_[N[q].get('translation',[0,0,0]),[0]*5]] for p in g['meshes'][N[q]['mesh']]['primitives']]
     baru=[]
     for jenis,ujung in S[name].items():
         for s,akhir in((1,'L'),(-1,'R')):
@@ -67,8 +69,22 @@ def potong(name):
                 if len(c):jadi.append([mat,c*[1,1,1,-1,-1,-1,1,1]]);G[asal].append([mat,c])
             z=np.array([0,0,1])-x[2]*x;z/=np.linalg.norm(z);R=np.stack([x,np.cross(z,x),z],1);c=(A+Z)/2 # kolom R = sumbu node
             for r in jadi:r[1]=np.concatenate([(r[1][...,:3]-c)@R,r[1][...,3:6]@R,r[1][...,6:]],-1)
-            w=np.sqrt(max(0,1+np.trace(R)))/2;t=c-np.array(N[asal].get('translation',[0,0,0])) if asal!='body' else c
+            w=np.sqrt(max(0,1+np.trace(R)))/2;t=c-np.array(N[asal].get('translation',[0,0,0])) if asal[:4]=='wing' else c
             baru.append((nama,asal,jadi,t,[(R[2,1]-R[1,2])/4/w,(R[0,2]-R[2,0])/4/w,(R[1,0]-R[0,1])/4/w,w]));print(name,nama,len(semua),'segitiga',semua.reshape(-1,8)[:,:3].min(0).round(2),semua.reshape(-1,8)[:,:3].max(0).round(2))
+    if name in NOSEL: # L dan R, apinya jadi anak nosel supaya ikut membelok
+        asal,c0,jari,zp,kerah=NOSEL[name]
+        for s,akhir in((1,'L'),(-1,'R')):
+            c=np.array(c0)*[s,1,1];jadi=[]
+            for r in G[asal]:
+                m=(np.hypot(r[1][:,:,0]-c[0],r[1][:,:,1]-c[1])<jari).all(1)&(zp!=None or (np.abs(r[1][:,:,0])<1.11).all(1));T,w=(belah(r[1][m],np.array([0,0,-1.]),-zp) if zp else (r[1][m],r[1][:0]));r[1]=np.concatenate([r[1][~m],w])
+                if len(T):jadi.append([r[0],T])
+            semua=np.concatenate([t for _,t in jadi]);mat=max(jadi,key=lambda r:len(r[1]))[0]
+            if kerah:
+                v=max(jadi,key=lambda r:len(r[1]))[1].reshape(-1,8);uv=v[np.argmin(np.abs(v[:,2]-zp)),6:]
+                q=lambda i,j:(lambda d:np.r_[c+d*kerah,d,uv])(np.array([np.cos(a:=i*.12)*np.cos(b:=j*np.pi/16),np.cos(a)*np.sin(b),-np.sin(a)]))
+                G[asal].append([mat,np.array([t for i in range(-1,4) for j in range(32) for t in((q(i,j),q(i,j+1),q(i+1,j)),(q(i,j+1),q(i+1,j+1),q(i+1,j)))])])
+            for r in jadi:r[1]=r[1]-np.r_[c,[0]*5]
+            baru.append(('noz'+akhir,asal,jadi,c,[0,0,0,1.]));print(name,'noz'+akhir,len(semua),'segitiga',semua.reshape(-1,8)[:,:3].min(0).round(2),semua.reshape(-1,8)[:,:3].max(0).round(2))
     bin=bytearray();V=[];AC=[]
     def view(d,t=None):bin.extend(bytes(-len(bin)%4));V.append({'buffer':0,'byteOffset':len(bin),'byteLength':len(d),**({'target':t} if t else{})});bin.extend(d);return len(V)-1
     def acc(a,ct,ty,t):
@@ -88,7 +104,8 @@ def potong(name):
             for d,q in[(p['attributes'],q) for q in p['attributes']]+[(p,'indices')]:y=g['accessors'][d[q]];d[q]=acc(baca(d[q]),y['componentType'],y['type'],g['bufferViews'][y['bufferView']].get('target'))
     for nama,asal,L,t,r in baru:
         g['meshes'].append({'primitives':prims(L)});nodes.append({'name':nama,'mesh':len(g['meshes'])-1,'translation':t.tolist(),'rotation':[float(a) for a in r]})
-        (g['scenes'][0]['nodes'] if asal=='body' else N[asal].setdefault('children',[])).append(len(nodes)-1)
+        (N[asal].setdefault('children',[]) if asal[:4]=='wing' else g['scenes'][0]['nodes']).append(len(nodes)-1)
+        if nama[:3]=='noz':api=N['flame'+nama[3]];i=nodes.index(api);g['scenes'][0]['nodes'].remove(i);nodes[-1]['children']=[i];api['translation']=(np.array(api['translation'])-t).tolist()
     for x in g.get('images',[]):v=g['bufferViews'][x['bufferView']];o=v.get('byteOffset',0);x['bufferView']=view(B[o:o+v['byteLength']])
     bin.extend(bytes(-len(bin)%4));g.update(accessors=AC,bufferViews=V,buffers=[{'byteLength':len(bin)}]);j=json.dumps(g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
     open(f,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(j)+len(bin))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(bin),b'BIN\0')+bin)

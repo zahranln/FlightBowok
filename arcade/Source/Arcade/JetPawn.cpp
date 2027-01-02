@@ -251,8 +251,9 @@ void AJetPawn::Uji(float Dt)
 void AJetPawn::Gerakkan()
 {
 	SetActorLocationAndRotation(KeUnreal(J.p), FRotationMatrix::MakeFromXZ(KeUnreal(J.f), KeUnreal(J.u)).ToQuat());
+	// letak engsel ikut diisi ulang: SetRelativeRotation saja menghitung letak lewat koordinat dunia, dan sisa pembulatannya menumpuk sampai sirip lepas
 	const auto Putaran = [&](const TCHAR* Nama, const FQuat& Q) {
-		if (USceneComponent** M = Bagian.Find(Nama)) { const FTransform& A = Asal[Nama]; (*M)->SetRelativeRotation(A.GetRotation() * Q); }
+		if (USceneComponent** M = Bagian.Find(Nama)) { const FTransform& A = Asal[Nama]; (*M)->SetRelativeLocationAndRotation(A.GetLocation(), A.GetRotation() * Q); }
 	};
 	// sumbu x di file GLB (kiri) = -y Unreal, dan arah putarnya berbalik
 	const auto Sirip = [&](const TCHAR* Nama, double A) { Putaran(Nama, FQuat(FVector(0, 1, 0), (float)A)); };

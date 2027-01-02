@@ -15,6 +15,7 @@
 #include "RHI.h"
 #include "RenderCore.h"
 #include "Rinci.h"
+#include "SuaraJet.h"
 #include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogUji, Log, All);
@@ -27,6 +28,9 @@ AJetPawn::AJetPawn()
 	Mata->SetupAttachment(Akar);
 	Mata->SetUsingAbsoluteLocation(true);
 	Mata->SetUsingAbsoluteRotation(true);
+	Suara = CreateDefaultSubobject<USuaraJet>(TEXT("Suara"));
+	Suara->SetupAttachment(Akar);
+	Suara->bAllowSpatialization = false; // kiri kanannya sudah diatur Bunyi.h
 }
 
 void AJetPawn::BeginPlay()
@@ -36,7 +40,14 @@ void AJetPawn::BeginPlay()
 	Mulai(false);
 	bUji = FParse::Param(FCommandLine::Get(), TEXT("uji"));
 	bRinci = FParse::Param(FCommandLine::Get(), TEXT("rinci"));
-	if (!bUji) GConfig->GetBool(TEXT("Arcade"), TEXT("TanpaBatas"), bTanpaBatas, GGameUserSettingsIni);
+	if (!bUji)
+	{
+		GConfig->GetBool(TEXT("Arcade"), TEXT("TanpaBatas"), bTanpaBatas, GGameUserSettingsIni);
+		GConfig->GetInt(TEXT("Arcade"), TEXT("JenisSuara"), JenisSuara, GGameUserSettingsIni);
+		GConfig->GetInt(TEXT("Arcade"), TEXT("KerasSuara"), KerasSuara, GGameUserSettingsIni);
+		JenisSuara = FMath::Clamp(JenisSuara, 0, Bunyi::BanyakGaya - 1);
+		KerasSuara = FMath::Clamp(KerasSuara, 0, 100);
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("tanpabatas"))) bTanpaBatas = true;
 	BatasFps();
 }
@@ -54,8 +65,8 @@ void AJetPawn::Menu(APlayerController* PC)
 	const auto Buka = [&](bool b) { bMenu = b; Pilihan = 0; PC->bShowMouseCursor = b; };
 	if (Baru(EKeys::Escape, EKeys::Gamepad_Special_Right)) { Buka(!bMenu); return; }
 	if (!bMenu) return;
-	if (Baru(EKeys::Up, EKeys::Gamepad_DPad_Up)) Pilihan = (Pilihan + 2) % 3;
-	if (Baru(EKeys::Down, EKeys::Gamepad_DPad_Down)) Pilihan = (Pilihan + 1) % 3;
+	if (Baru(EKeys::Up, EKeys::Gamepad_DPad_Up)) Pilihan = (Pilihan + BanyakMenu - 1) % BanyakMenu;
+	if (Baru(EKeys::Down, EKeys::Gamepad_DPad_Down)) Pilihan = (Pilihan + 1) % BanyakMenu;
 	bool bJalan = Baru(EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom);
 	FVector2D T;
 	int32 W = 0, H = 0;
@@ -63,17 +74,20 @@ void AJetPawn::Menu(APlayerController* PC)
 	if (PC->GetMousePosition(T.X, T.Y))
 	{
 		const bool bKlik = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
-		for (int32 I = 0; I < 3; I++) if ((bKlik || T != Tikus) && KotakMenu(I, W, H).IsInside(T)) { Pilihan = I; bJalan |= bKlik; }
+		for (int32 I = 0; I < BanyakMenu; I++) if ((bKlik || T != Tikus) && KotakMenu(I, W, H).IsInside(T)) { Pilihan = I; bJalan |= bKlik; }
 		Tikus = T;
 	}
 	if (!bJalan) return;
-	if (Pilihan == 0) Buka(false);
-	else if (Pilihan == 2) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
+	if (Pilihan == Lanjut) Buka(false);
+	else if (Pilihan == MenuKeluar) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
 	else
 	{
-		bTanpaBatas = !bTanpaBatas;
-		BatasFps();
-		if (bUji) { UE_LOG(LogUji, Display, TEXT("menu: batas fps %s"), bTanpaBatas ? TEXT("tidak ada") : TEXT("60")); return; }
+		if (Pilihan == MenuFps) { bTanpaBatas = !bTanpaBatas; BatasFps(); }
+		else if (Pilihan == MenuJenisSuara) JenisSuara = (JenisSuara + 1) % Bunyi::BanyakGaya;
+		else KerasSuara = KerasSuara > 0 ? FMath::Max(0, KerasSuara - 25) : 100;
+		if (bUji) { UE_LOG(LogUji, Display, TEXT("menu: batas fps %s, suara %s %d%%"), bTanpaBatas ? TEXT("tidak ada") : TEXT("60"), UTF8_TO_TCHAR(Bunyi::SemuaGaya[JenisSuara].Nama), KerasSuara); return; }
+		GConfig->SetInt(TEXT("Arcade"), TEXT("JenisSuara"), JenisSuara, GGameUserSettingsIni);
+		GConfig->SetInt(TEXT("Arcade"), TEXT("KerasSuara"), KerasSuara, GGameUserSettingsIni);
 		GConfig->SetBool(TEXT("Arcade"), TEXT("TanpaBatas"), bTanpaBatas, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
@@ -258,6 +272,42 @@ void AJetPawn::Tick(float Dt)
 	SetActorHiddenInGame(bJatuh || Pandangan == 2); // pandangan hidung: layar bersih tanpa badan jet
 	Gerakkan();
 	Kamera(Dt);
+	Bunyikan();
+}
+
+// Keadaan jet menjadi bunyi. Bunyinya sendiri dihitung di Bunyi.h
+void AJetPawn::Bunyikan()
+{
+	using namespace Bunyi;
+	Mesin& M = Suara->M;
+	const Fisika::Pesawat& P = Fisika::Semua[Nomor];
+	const bool bDua = Bagian.Contains(TEXT("flameR")), bGerak = std::abs(J.gear - J.gearPos) > .01;
+	const auto Isi = [&](int32 N, double X) { M.Mau[N] = (float)X; };
+	Isi(Hidup, bJatuh ? 0 : 1);
+	Isi(Gas, J.thr);
+	Isi(Bunyi::Api, J.ab);
+	Isi(Angin, bJatuh ? 0 : Fisika::Jepit(std::sqrt(.5 * Fisika::Udara(J.h) / 90000) * J.V, 0, 1));
+	Isi(Getar, bJatuh ? 0 : FMath::Max3((double)Goncangan(), Fisika::Jepit((std::abs(J.g) - 5) / 4, 0, 1) * .6, J.man ? Fisika::Jepit((J.a - .3) * 2, 0, .8) : 0.));
+	Isi(GerakRoda, bGerak && !bJatuh);
+	Isi(Gelinding, J.ground && !bJatuh ? Fisika::Jepit(J.V / 80, 0, 1) : 0);
+	Isi(Dalam, Pandangan == 2);
+	const bool bTerbang = !J.ground && !bJatuh && !bMenu;
+	Isi(AwasTanah, bTerbang && J.sink > 15 && J.agl < FMath::Max(120., J.sink * 4));
+	Isi(AwasStall, bTerbang && J.goyang > .5);
+	Isi(Kembar, bDua);
+	Isi(Besar, Fisika::Jepit(P.dry / (bDua ? 160000 : 80000), .6, 1.5));
+	Isi(Belakang, Pandangan == 2 ? 0 : FVector::DotProduct(Mata->GetForwardVector(), GetActorForwardVector()));
+	const float V = KerasSuara / 100.f * (bMenu ? .5f : 1.f);
+	Isi(Keras, bUji ? 0 : V * V); // -uji selalu bisu
+	M.Jenis = JenisSuara;
+
+	const auto Sekali = [&](bool& bDulu, bool bKini, int32 N) { if (bKini && !bDulu) M.Kejadian[N]++; bDulu = bKini; };
+	Sekali(bApi, J.ab > (bApi ? .03 : .1), ApiNyala);
+	Sekali(bCepat, J.mach > (bCepat ? .97 : 1.), Dentum);
+	Sekali(bHancur, bJatuh, Hancur);
+	Sekali(bTanah, J.ground && J.touch > 0, Mendarat); // mulai di landasan: touch masih 0
+	if (bRodaGerak && !bGerak) M.Kejadian[RodaPas]++;
+	bRodaGerak = bGerak;
 }
 
 // Arcade.uproject -game -uji: terbang sendiri lewat beberapa adegan, mengambil gambar ke Saved/Uji dan menulis fps ke log, lalu keluar
@@ -283,8 +333,8 @@ void AJetPawn::Uji(float Dt)
 	Lama += Dt;
 	if (Adegan == UE_ARRAY_COUNT(Semua) - 1)
 	{
-		// buka menu, lalu batas fps dilepas dan dipasang lagi lewat tombol sungguhan; hasilnya di log
-		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.3f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Enter}};
+		// buka menu, batas fps dilepas dan dipasang lagi, lalu jenis dan keras suara diganti, lewat tombol sungguhan; hasilnya di log
+		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.3f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Enter}, {2.2f, EKeys::Down}, {2.5f, EKeys::Enter}, {2.8f, EKeys::Down}, {3.1f, EKeys::Enter}};
 		for (const auto& K : Tekan) if (Lama - Dt <= K.T && Lama > K.T) for (const EInputEvent E : {IE_Pressed, IE_Released}) CastChecked<APlayerController>(GetController())->InputKey(K.Key, E, 1, false);
 	}
 	const bool bKamera = Adegan == UE_ARRAY_COUNT(Semua) - 2;
@@ -322,6 +372,10 @@ void AJetPawn::Uji(float Dt)
 		float Geser = 0; // jarak terjauh sirip, sayap, dan nosel dari engselnya
 		for (const auto& B : Bagian) Geser = FMath::Max(Geser, (float)FVector::Dist(B.Value->GetRelativeLocation(), Asal[B.Key].GetLocation()));
 		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps (GPU %.1f, CPU game %.1f, CPU gambar %.1f ms), %s, sirip bergeser %.2f cm%s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), Gpu / FMath::Max(Gambar, 1), CpuGame / FMath::Max(Gambar, 1), CpuGambar / FMath::Max(Gambar, 1), bJatuh ? *Kabar : TEXT("terbang"), Geser, Geser > 1 ? TEXT(" GAGAL") : TEXT(""));
+		const float Puncak = Suara->M.Puncak.exchange(0);
+		const int32 Terisi = Suara->Terisi();
+		if (Terisi) UE_LOG(LogUji, Display, TEXT("%s: suara terkeras %.2f, %d contoh%s"), A.Nama, Puncak, Terisi, Puncak > .02f && Puncak < 1 ? TEXT("") : TEXT(" GAGAL"));
+		else UE_LOG(LogUji, Display, TEXT("%s: suara tidak diminta Unreal%s"), A.Nama, FParse::Param(FCommandLine::Get(), TEXT("nosound")) ? TEXT(" (-nosound)") : TEXT(" GAGAL"));
 	}
 	Lama = Waktu = CpuGame = CpuGambar = Gpu = 0;
 	Gambar = 0;

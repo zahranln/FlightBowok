@@ -340,8 +340,9 @@ bool MuatGlb(const FString& File, UObject* Pemilik, FGlb& Hasil)
 	for (const TSharedPtr<FJsonValue>& V : BahanJ)
 	{
 		const FObj M = V->AsObject(), Pbr = FBaca::Anak(M, TEXT("pbrMetallicRoughness")), Ao = FBaca::Anak(M, TEXT("occlusionTexture")), Orm = FBaca::Anak(Pbr, TEXT("metallicRoughnessTexture"));
-		FString Tembus;
+		FString Tembus, NamaBahan;
 		M->TryGetStringField(TEXT("alphaMode"), Tembus);
+		M->TryGetStringField(TEXT("name"), NamaBahan);
 		FLinearColor Warna = FLinearColor::White;
 		double Logam = 1, Kasar = 1;
 		const FArr* A = nullptr;
@@ -351,7 +352,7 @@ bool MuatGlb(const FString& File, UObject* Pemilik, FGlb& Hasil)
 			Pbr->TryGetNumberField(TEXT("metallicFactor"), Logam);
 			Pbr->TryGetNumberField(TEXT("roughnessFactor"), Kasar);
 		}
-		UMaterialInstanceDynamic* I = UMaterialInstanceDynamic::Create(AmbilBahan(Tembus == TEXT("BLEND") ? TEXT("M_Kaca") : Tembus == TEXT("MASK") ? TEXT("M_PesawatBolong") : TEXT("M_Pesawat")), Pemilik);
+		UMaterialInstanceDynamic* I = UMaterialInstanceDynamic::Create(AmbilBahan(Tembus == TEXT("BLEND") ? TEXT("M_Kaca") : Tembus == TEXT("MASK") ? TEXT("M_PesawatBolong") : NamaBahan == TEXT("dek") ? TEXT("M_Dek") : TEXT("M_Pesawat")), Pemilik);
 		const auto Pasang = [&](const TCHAR* Nama2, UTexture2D* T, UTexture2D* Kalau) { I->SetTextureParameterValue(Nama2, T ? T : Kalau); };
 		Pasang(TEXT("Warna"), Tekstur(FBaca::Anak(Pbr, TEXT("baseColorTexture")), true), Putih);
 		Pasang(TEXT("Timbul"), Tekstur(FBaca::Anak(M, TEXT("normalTexture")), false), Datar);

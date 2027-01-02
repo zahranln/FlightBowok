@@ -45,6 +45,7 @@ private:
 	TMap<FName, FTransform> Asal;
 	int32 Nomor = 0, Pandangan = 0;
 	bool bJatuh = false;
+	bool bLurus = false; // kamera sedang kembali ke depan
 	Fisika::Vek CamF, CamU; // arah kamera, menyusul arah jet pelan-pelan
 	float Putar = 0, Tunduk = 0, Umur = 0;
 	// mode uji (-uji di baris perintah): nomor adegan, lama adegan, jumlah gambar dan waktu untuk menghitung fps

@@ -181,7 +181,7 @@ void AJetPawn::Mulai(bool bLandasan)
 	CamF = J.f;
 	CamU = J.u;
 	Putar = Tunduk = 0;
-	bJatuh = false;
+	bLurus = bJatuh = false;
 	Kabar.Empty();
 }
 
@@ -213,12 +213,22 @@ Fisika::Kendali AJetPawn::Tombol(APlayerController* PC, float Dt)
 	if (PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Left)) Mau = (Nomor + 1) % Fisika::Banyak;
 	if (Mau >= 0 && Mau != Nomor) { Pilih(Mau); if (Mau == Nomor) Mulai(J.ground); }
 
-	// melihat sekeliling: tahan tombol mouse kiri atau stik kanan; dilepas, kembali lurus
+	// melihat sekeliling: stik kanan, atau geser mouse sambil menahan tombol kiri. Kamera diam di arah terakhir sampai stik kanan atau P ditekan
+	if (Baru(EKeys::P, EKeys::Gamepad_RightThumbstick)) bLurus = true;
 	float MX = 0, MY = 0;
-	if (PC->IsInputKeyDown(EKeys::LeftMouseButton)) { PC->GetInputMouseDelta(MX, MY); MX *= .05f; MY *= .05f; }
-	else if (FMath::Abs(Stik(EKeys::Gamepad_RightX)) + FMath::Abs(Stik(EKeys::Gamepad_RightY)) < .01) { Putar *= FMath::Exp(-Dt * 3); Tunduk *= FMath::Exp(-Dt * 3); }
-	Putar = FMath::UnwindRadians(Putar - MX - (float)Stik(EKeys::Gamepad_RightX) * 2.5f * Dt);
-	Tunduk = FMath::Clamp(Tunduk - MY - (float)Stik(EKeys::Gamepad_RightY) * 1.8f * Dt, -1.2f, 1.2f);
+	if (PC->IsInputKeyDown(EKeys::LeftMouseButton)) { PC->GetInputMouseDelta(MX, MY); MX *= .05f; MY *= .05f; bLurus = false; }
+	else if (!PC->IsInputKeyDown(EKeys::Gamepad_RightThumbstick)) { MX = (float)Stik(EKeys::Gamepad_RightX) * 2.5f * Dt; MY = (float)Stik(EKeys::Gamepad_RightY) * 1.8f * Dt; } // stik sering ikut tergeser waktu ditekan
+	if (bLurus)
+	{
+		Putar *= FMath::Exp(-Dt * 10);
+		Tunduk *= FMath::Exp(-Dt * 10);
+		if (FMath::Abs(Putar) + FMath::Abs(Tunduk) < .005f) { Putar = Tunduk = 0; bLurus = false; }
+	}
+	else
+	{
+		Putar = FMath::UnwindRadians(Putar - MX);
+		Tunduk = FMath::Clamp(Tunduk + (Pandangan == 2 ? -MY : MY), -1.2f, 1.2f); // dari luar, ke atas = kameranya naik; dari hidung, ke atas = melihat ke atas
+	}
 	return C;
 }
 
@@ -266,6 +276,7 @@ void AJetPawn::Uji(float Dt)
 		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("atas-awan"), 5, false, .4f, .12f, 0, 0, {-9000, -9000, 5200}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}},
 		{TEXT("f22-gerak"), 0, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
 		{TEXT("f14-gerak"), 1, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
+		{TEXT("kamera"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
 		{TEXT("menu"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
 	};
 	Lama += Dt;
@@ -275,11 +286,23 @@ void AJetPawn::Uji(float Dt)
 		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.3f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Enter}};
 		for (const auto& K : Tekan) if (Lama - Dt <= K.T && Lama > K.T) for (const EInputEvent E : {IE_Pressed, IE_Released}) CastChecked<APlayerController>(GetController())->InputKey(K.Key, E, 1, false);
 	}
+	const bool bKamera = Adegan == UE_ARRAY_COUNT(Semua) - 2;
+	if (bKamera)
+	{
+		// stik kanan didorong ke atas setengah detik, dilepas, lalu ditekan, lewat masukan sungguhan: kamera harus naik, diam di situ, lalu lurus lagi
+		static float Naik = 0, Diam = 0, Tinggi = 0;
+		APlayerController* PC = CastChecked<APlayerController>(GetController());
+		const auto Lewat = [&](float T) { return Lama - Dt <= T && Lama > T; };
+		PC->InputAxis(EKeys::Gamepad_RightY, Lama > 1 && Lama < 1.5f ? 1.f : 0.f, Dt, 1, true);
+		if (Lewat(4)) { Diam = Tunduk; Tinggi = (Mata->GetComponentLocation().Z - GetActorLocation().Z) / 100; for (const EInputEvent E : {IE_Pressed, IE_Released}) PC->InputKey(EKeys::Gamepad_RightThumbstick, E, 1, true); }
+		Tombol(PC, Dt);
+		if (Lewat(2)) Naik = Tunduk;
+		if (Lewat(6)) UE_LOG(LogUji, Display, TEXT("kamera: stik ke atas %.2f, dua detik kemudian %.2f, %.0f m di atas jet, sesudah stik ditekan %.2f%s"), Naik, Diam, Tinggi, Tunduk, Naik > .3f && Diam == Naik && Tinggi > 8 && Tunduk == 0 ? TEXT("") : TEXT(" GAGAL"));
+	}
 	if (Adegan >= 0)
 	{
 		const FAdegan& A = Semua[Adegan];
-		Putar = A.Putar;
-		Tunduk = A.Tunduk;
+		if (!bKamera) { Putar = A.Putar; Tunduk = A.Tunduk; }
 		J.ab = A.Ab;
 		if (A.bGerak) { J.q = .6 * FMath::Sin(Lama * 5); J.r = 2 * FMath::Sin(Lama * 3); J.y = .15 * FMath::Sin(Lama * 4); } // semua sirip bergerak terus
 		if (Lama > 5 && Lama < 8) { Gambar++; Waktu += GetWorld()->GetDeltaSeconds(); CpuGame += FPlatformTime::ToMilliseconds(GGameThreadTime); CpuGambar += FPlatformTime::ToMilliseconds(GRenderThreadTime); Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); } // 5 detik pertama: tunggu tekstur, awan, dan terang layar

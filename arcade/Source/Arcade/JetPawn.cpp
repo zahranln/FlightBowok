@@ -67,18 +67,18 @@ void AJetPawn::Pilih(int32 N)
 		const bool bApi = O.Nama.ToString().StartsWith(TEXT("flame"));
 		if (bApi)
 		{
-			// api afterburner: kerucut halus sebesar api di file, digambar bahan M_Api
-			float R = 20, L = 400;
-			for (const FGlbBagian& B : O.Bagian) for (const FVector& P : B.P) { R = FMath::Max(R, FMath::Abs(P.Y)); L = FMath::Max(L, -P.X); }
+			// api afterburner: kerucut halus sebesar api di file (F-22 gepeng), pangkalnya sedikit masuk ke nosel. Digambar bahan M_Api
+			float RY = 20, RZ = 20, L = 400;
+			for (const FGlbBagian& B : O.Bagian) for (const FVector& P : B.P) { RY = FMath::Max(RY, FMath::Abs(P.Y)); RZ = FMath::Max(RZ, FMath::Abs(P.Z)); L = FMath::Max(L, -P.X); }
 			TArray<FVector> P, Nr;
 			TArray<FVector2D> UV;
 			TArray<int32> I;
 			const int32 A = 24, C = 32;
 			for (int32 X = 0; X <= A; X++) for (int32 Y = 0; Y <= C; Y++)
 			{
-				const float T = (float)X / A, S = 2 * PI * Y / C, Rt = R * (1 - .25f * T) * (1 - T * T * T);
-				P.Add(FVector(-T * L, Rt * FMath::Cos(S), Rt * FMath::Sin(S)));
-				Nr.Add(FVector(0, FMath::Cos(S), FMath::Sin(S)));
+				const float T = (float)X / A, S = 2 * PI * Y / C, Rt = (.78f + .22f * FMath::SmoothStep(0.f, .16f, T)) * (1 - .3f * T) * (1 - T * T * T);
+				P.Add(FVector((.05f - T) * L, Rt * RY * FMath::Cos(S), Rt * RZ * FMath::Sin(S)));
+				Nr.Add(FVector(0, FMath::Cos(S) / RY, FMath::Sin(S) / RZ).GetSafeNormal());
 				UV.Add(FVector2D((float)Y / C, T));
 				if (X < A && Y < C) { const int32 K = X * (C + 1) + Y; I.Append({K, K + 1, K + C + 1, K + 1, K + C + 2, K + C + 1}); }
 			}
@@ -280,13 +280,13 @@ void AJetPawn::Gerakkan()
 	const auto Tampil = [&](const TCHAR* Nama, bool b) { if (USceneComponent** M = Bagian.Find(Nama)) (*M)->SetVisibility(b); };
 	Tampil(TEXT("gearDown"), J.gearPos > .5);
 	Tampil(TEXT("gearUp"), J.gearPos <= .5);
-	const float Ab = (float)J.ab, Goyang = Ab * (.9f + .07f * FMath::Sin(Umur * 50) + .06f * FMath::FRand());
+	const float Ab = (float)J.ab, Goyang = Ab * (.94f + .035f * FMath::Sin(Umur * 41) + .025f * FMath::Sin(Umur * 67));
 	for (const TCHAR* N : {TEXT("flameL"), TEXT("flameR")})
 	{
 		Tampil(N, Ab > .04f);
 		if (USceneComponent** M = Bagian.Find(N)) (*M)->SetRelativeScale3D(FVector(FMath::Max(.05f, Goyang), .7f + .3f * Ab, .7f + .3f * Ab));
 	}
-	for (UMaterialInstanceDynamic* M : Api) M->SetScalarParameterValue(TEXT("Kuat"), Goyang);
+	for (UMaterialInstanceDynamic* M : Api) { M->SetScalarParameterValue(TEXT("Kuat"), Goyang); M->SetVectorParameterValue(TEXT("Sumbu"), FLinearColor(GetActorForwardVector())); }
 	for (UMaterialInstanceDynamic* M : Panas) M->SetScalarParameterValue(TEXT("Nyala"), Goyang + .04f * (float)J.thr);
 }
 

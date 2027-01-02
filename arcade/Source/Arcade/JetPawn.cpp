@@ -67,18 +67,18 @@ void AJetPawn::Pilih(int32 N)
 		const bool bApi = O.Nama.ToString().StartsWith(TEXT("flame"));
 		if (bApi)
 		{
-			// api afterburner: kerucut halus sebesar api di file, digambar bahan M_Api
-			float R = 20, L = 400;
-			for (const FGlbBagian& B : O.Bagian) for (const FVector& P : B.P) { R = FMath::Max(R, FMath::Abs(P.Y)); L = FMath::Max(L, -P.X); }
+			// api afterburner: kerucut halus sebesar api di file (F-22 gepeng), pangkalnya sedikit masuk ke nosel. Digambar bahan M_Api
+			float RY = 20, RZ = 20, L = 400;
+			for (const FGlbBagian& B : O.Bagian) for (const FVector& P : B.P) { RY = FMath::Max(RY, FMath::Abs(P.Y)); RZ = FMath::Max(RZ, FMath::Abs(P.Z)); L = FMath::Max(L, -P.X); }
 			TArray<FVector> P, Nr;
 			TArray<FVector2D> UV;
 			TArray<int32> I;
 			const int32 A = 24, C = 32;
 			for (int32 X = 0; X <= A; X++) for (int32 Y = 0; Y <= C; Y++)
 			{
-				const float T = (float)X / A, S = 2 * PI * Y / C, Rt = R * (1 - .25f * T) * (1 - T * T * T);
-				P.Add(FVector(-T * L, Rt * FMath::Cos(S), Rt * FMath::Sin(S)));
-				Nr.Add(FVector(0, FMath::Cos(S), FMath::Sin(S)));
+				const float T = (float)X / A, S = 2 * PI * Y / C, Rt = (.78f + .22f * FMath::SmoothStep(0.f, .16f, T)) * (1 - .3f * T) * (1 - T * T * T);
+				P.Add(FVector((.05f - T) * L, Rt * RY * FMath::Cos(S), Rt * RZ * FMath::Sin(S)));
+				Nr.Add(FVector(0, FMath::Cos(S) / RY, FMath::Sin(S) / RZ).GetSafeNormal());
 				UV.Add(FVector2D((float)Y / C, T));
 				if (X < A && Y < C) { const int32 K = X * (C + 1) + Y; I.Append({K, K + 1, K + C + 1, K + 1, K + C + 2, K + C + 1}); }
 			}
@@ -207,7 +207,7 @@ void AJetPawn::Tick(float Dt)
 // Arcade.uproject -game -uji: terbang sendiri lewat beberapa adegan, mengambil gambar ke Saved/Uji dan menulis fps ke log, lalu keluar
 void AJetPawn::Uji(float Dt)
 {
-	struct FAdegan { const TCHAR* Nama; int32 Jet; bool bLandasan; float Putar, Tunduk, Ab; int32 Pandangan; Fisika::Vek P; };
+	struct FAdegan { const TCHAR* Nama; int32 Jet; bool bLandasan; float Putar, Tunduk, Ab; int32 Pandangan; Fisika::Vek P; bool bGerak; };
 	static const FAdegan Semua[] = {
 		{TEXT("f22-belakang"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
 		{TEXT("f22-depan"), 0, false, 2.6f, .15f, 0, 0, {-7000, -3500, 900}},
@@ -218,6 +218,8 @@ void AJetPawn::Uji(float Dt)
 		{TEXT("rendah-laut"), 4, false, 0, 0, 1, 0, {-9500, -500, 90}},
 		{TEXT("hidung"), 5, false, 0, 0, 0, 2, {-7000, -3500, 900}},
 		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("atas-awan"), 5, false, .4f, .12f, 0, 0, {-9000, -9000, 5200}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}},
+		{TEXT("f22-gerak"), 0, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
+		{TEXT("f14-gerak"), 1, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
 	};
 	Lama += Dt;
 	if (Adegan >= 0)
@@ -226,10 +228,13 @@ void AJetPawn::Uji(float Dt)
 		Putar = A.Putar;
 		Tunduk = A.Tunduk;
 		J.ab = A.Ab;
+		if (A.bGerak) { J.q = .6 * FMath::Sin(Lama * 5); J.r = 2 * FMath::Sin(Lama * 3); J.y = .15 * FMath::Sin(Lama * 4); } // semua sirip bergerak terus
 		if (Lama > 5) { Gambar++; Waktu += GetWorld()->GetDeltaSeconds(); } // 5 detik pertama: tunggu tekstur, awan, dan terang layar
 		if (Gambar && Lama - Dt <= 8 && Lama > 8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Uji") / (FString(A.Nama) + TEXT(".png")), true, false);
 		if (Lama < 9) return;
-		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps, %s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), bJatuh ? *Kabar : TEXT("terbang"));
+		float Geser = 0; // jarak terjauh sirip, sayap, dan nosel dari engselnya
+		for (const auto& B : Bagian) Geser = FMath::Max(Geser, (float)FVector::Dist(B.Value->GetRelativeLocation(), Asal[B.Key].GetLocation()));
+		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps, %s, sirip bergeser %.2f cm%s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), bJatuh ? *Kabar : TEXT("terbang"), Geser, Geser > 1 ? TEXT(" GAGAL") : TEXT(""));
 	}
 	Lama = Waktu = 0;
 	Gambar = 0;
@@ -246,8 +251,9 @@ void AJetPawn::Uji(float Dt)
 void AJetPawn::Gerakkan()
 {
 	SetActorLocationAndRotation(KeUnreal(J.p), FRotationMatrix::MakeFromXZ(KeUnreal(J.f), KeUnreal(J.u)).ToQuat());
+	// letak engsel ikut diisi ulang: SetRelativeRotation saja menghitung letak lewat koordinat dunia, dan sisa pembulatannya menumpuk sampai sirip lepas
 	const auto Putaran = [&](const TCHAR* Nama, const FQuat& Q) {
-		if (USceneComponent** M = Bagian.Find(Nama)) { const FTransform& A = Asal[Nama]; (*M)->SetRelativeRotation(A.GetRotation() * Q); }
+		if (USceneComponent** M = Bagian.Find(Nama)) { const FTransform& A = Asal[Nama]; (*M)->SetRelativeLocationAndRotation(A.GetLocation(), A.GetRotation() * Q); }
 	};
 	// sumbu x di file GLB (kiri) = -y Unreal, dan arah putarnya berbalik
 	const auto Sirip = [&](const TCHAR* Nama, double A) { Putaran(Nama, FQuat(FVector(0, 1, 0), (float)A)); };
@@ -274,13 +280,13 @@ void AJetPawn::Gerakkan()
 	const auto Tampil = [&](const TCHAR* Nama, bool b) { if (USceneComponent** M = Bagian.Find(Nama)) (*M)->SetVisibility(b); };
 	Tampil(TEXT("gearDown"), J.gearPos > .5);
 	Tampil(TEXT("gearUp"), J.gearPos <= .5);
-	const float Ab = (float)J.ab, Goyang = Ab * (.9f + .07f * FMath::Sin(Umur * 50) + .06f * FMath::FRand());
+	const float Ab = (float)J.ab, Goyang = Ab * (.94f + .035f * FMath::Sin(Umur * 41) + .025f * FMath::Sin(Umur * 67));
 	for (const TCHAR* N : {TEXT("flameL"), TEXT("flameR")})
 	{
 		Tampil(N, Ab > .04f);
 		if (USceneComponent** M = Bagian.Find(N)) (*M)->SetRelativeScale3D(FVector(FMath::Max(.05f, Goyang), .7f + .3f * Ab, .7f + .3f * Ab));
 	}
-	for (UMaterialInstanceDynamic* M : Api) M->SetScalarParameterValue(TEXT("Kuat"), Goyang);
+	for (UMaterialInstanceDynamic* M : Api) { M->SetScalarParameterValue(TEXT("Kuat"), Goyang); M->SetVectorParameterValue(TEXT("Sumbu"), FLinearColor(GetActorForwardVector())); }
 	for (UMaterialInstanceDynamic* M : Panas) M->SetScalarParameterValue(TEXT("Nyala"), Goyang + .04f * (float)J.thr);
 }
 

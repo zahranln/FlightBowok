@@ -101,13 +101,16 @@ float3 a=lerp(float3(.28,.09,.05),float3(.36,.35,.33),step(.5,frac(R*5.7)));
 return lerp(w,a,atap)*(.85+.3*B.satu(WP.xy/260));
 '''
 
-# ---------- api afterburner: biru di pangkal, jingga di ujung, dengan kotak-kotak terang (shock diamond)
-API = '''
-float t=UV.y, tepi=pow(saturate(abs(dot(normalize(N),normalize(V)))),1.6);
-float kotak=pow(.5+.5*cos(t*6.2832*7),6)*pow(1-t,1.3)*smoothstep(.02,.09,t);
-float3 c=lerp(float3(.35,.5,1),float3(1,.32,.07),saturate(t*1.8));
-float kedip=.9+.1*sin(T*90+t*40);
-return (c*pow(1-t,1.6)*.55+float3(1,.78,.6)*kotak*1.6)*tepi*kedip*Kuat*22;
+# ---------- api afterburner: biru di pangkal, jingga di ujung, dengan belah ketupat terang (shock diamond) di tengah dan gejolak yang mengalir ke belakang
+# r: 0 di sumbu api, 1 di tepinya, dilihat dari kamera
+API = BISING + '''
+float3 v=V-Sumbu*dot(V,Sumbu); float m=saturate(abs(dot(normalize(N),normalize(v+.0001)))), r=sqrt(1-m*m), t=UV.y;
+float alir=smoothstep(.2,.8,B.banyak(float2(abs(UV.x-.5)*9,t*7-T*17))), u=saturate(t*(1.15-.35*alir));
+float x=pow(t,.88)*6.5+.05*sin(T*53), d=sqrt(pow(frac(x)*2-1,2)+.03)+r*1.1;
+float kotak=exp(-d*d*3.8)*exp(-t*3.2)*smoothstep(.03,.09,t);
+float badan=m*sqrt(m)*pow(1-u,1.8)*(.45+.95*alir)*smoothstep(0,.07,t);
+float3 c=lerp(float3(.16,.32,1),float3(1,.30,.07),smoothstep(0,.45,t+.25*(alir-.5)));
+return (c*badan*.11+float3(1,.66,.38)*kotak*.95)*(.93+.07*sin(T*61))*Kuat*22;
 '''
 
 # ---------- awan: gumpalan besar berdasar rata, dengan langit kosong di antaranya supaya pulaunya tetap kelihatan dari atas
@@ -238,7 +241,7 @@ def kaca(versi):
 
 def api(versi):
     b = Bahan('M_Api', two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ADDITIVE)
-    masuk = {'UV': b.node('TextureCoordinate'), 'N': b.node('VertexNormalWS'), 'V': b.node('CameraVectorWS'), 'T': b.node('Time'), 'Kuat': b.angka('Kuat', 1)}
+    masuk = {'UV': b.node('TextureCoordinate'), 'N': b.node('VertexNormalWS'), 'V': b.node('CameraVectorWS'), 'T': b.node('Time'), 'Kuat': b.angka('Kuat', 1), 'Sumbu': b.warna('Sumbu', 1, 0, 0, 0)}
     b.keluar(b.hlsl(API, masuk), '', MP.MP_EMISSIVE_COLOR)
     b.selesai(versi)
 

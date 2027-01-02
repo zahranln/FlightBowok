@@ -12,10 +12,10 @@ using Halus::Segitiga; using Halus::Titik; using namespace Fisika;
 enum Bahan { Kelopak, Dalam, Cincin, Turbin, Karet, BanyakBahan }; // logam terbakar, keramik berjelaga, penyala afterburner, baling turbin, ban
 
 // ujung: z bibir nosel, r jari-jarinya. pangkal: z dan jari-jari tempat kelopak keluar dari badan. daun 0 = kelopak aslinya sudah bagus, cukup isi dalamnya.
-// kotak: F-22, lubangnya persegi (setengah lebar, setengah tinggi)
+// kotak: F-22, lubangnya persegi (setengah lebar, setengah tinggi). Ujungnya cukup di dalam supaya tidak menyembul waktu noselnya membelok
 struct Nosel { const char* File; double x, y, ujung, r, pangkal, rp; int daun; double kotakX, kotakY; };
 static const Nosel Semua[] = {
-	{"jet", .64, 0, -4.62, .4, -4.2, .42, 0, .45, .15},
+	{"jet", .64, 0, -4.5, .4, -4.2, .42, 0, .44, .145},
 	{"f14", 1.441, -.414, -6.06, .415, -5.42, .585, 12, 0, 0},
 	{"f16", 0, 0, -5.16, .425, -4.5, .548, 15, 0, 0},
 	{"f18", .48, .132, -6.3, .34, -5.52, .455, 12, 0, 0},

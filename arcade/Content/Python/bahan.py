@@ -27,7 +27,8 @@ LAUT_ARAH = BISING + '''
 float2 p=WP.xy/100; float jauh=length(WP-KP)/100, piksel=max(length(fwidth(p)),.0001);
 float2 g=0; float angin=.55+.9*B.banyak(p/2300), l=120;
 p+=(float2(B.banyak(p/1100),B.banyak(p/1100+31))-.5)*260; // dibelokkan supaya ombaknya tidak berbaris rapi dari atas
-for(int i=0;i<16;i++){
+[loop] for(int i=0;i<16;i++){
+  if(l<=2*piksel) break; // sisanya lebih kecil lagi dan bobotnya nol
   float a=.6+sin(i*2.399)*1.55, k=6.2832/l; float2 d=float2(cos(a),sin(a));
   g+=d*cos(k*dot(p,d)+sqrt(9.81*k)*T+i*1.7+B.satu(p/(l*2.2)+i*9.1)*5)*lerp(.014,.055,saturate(i/8.))*saturate(l/(5*piksel)-.4)*(.4+1.2*B.satu(p/(l*3)+i*5.3));
   l*=.70;
@@ -43,8 +44,9 @@ c=lerp(c,float3(.045,.24,.23),smoothstep(.7,.95,d));
 c=lerp(c,float3(.30,.34,.26),smoothstep(.94,1.,d)*.6);
 c*=.85+.3*B.banyak(p/700);
 float ombak=sin((d*55)+T*.7+B.satu(p/60)*5), pinggir=smoothstep(.9,.985,d);
-float buih=pinggir*smoothstep(.35,.95,ombak*.5+.5)*B.banyak(p/5+T*.15)*1.5;
-float topi=smoothstep(.74,.80,B.banyak(p/float2(9,5)+T*.25))*smoothstep(.5,.75,B.banyak(p/900))*saturate(1-jauh/900)*.4;
+float buih=0, topi=0; // hanya dihitung di tempat yang hasilnya tidak nol
+[branch] if(pinggir>0) buih=pinggir*smoothstep(.35,.95,ombak*.5+.5)*B.banyak(p/5+T*.15)*1.5;
+[branch] if(jauh<900) topi=smoothstep(.74,.80,B.banyak(p/float2(9,5)+T*.25))*smoothstep(.5,.75,B.banyak(p/900))*saturate(1-jauh/900)*.4;
 return lerp(c,float3(.75,.8,.8),saturate(buih+topi));
 '''
 # ombak yang terlalu kecil untuk digambar jadi kilau yang melebar
@@ -63,6 +65,7 @@ c=lerp(c,batu,smoothstep(.16,.30,curam+(b2-.5)*.12));
 c=lerp(c,batu*float3(.8,.7,.65),smoothstep(1150,1600,z+(b2-.5)*300));
 float3 pasir=lerp(float3(.42,.35,.23),float3(.55,.48,.34),b2);
 c=lerp(pasir*lerp(.45,1,saturate(z/1.5)),c,smoothstep(3,7.5,z+(b2-.5)*4));
+[branch] if(abs(z-14)>3) return c;
 // pangkalan: landasan 3200 x 60 m di y=0, jalur taksi, apron
 float2 a=abs(p); float e=px*.75;
 #define KOTAK(cx,cy,sx,sy) (smoothstep(e,-e,abs(p.x-(cx))-(sx))*smoothstep(e,-e,abs(p.y-(cy))-(sy)))
@@ -77,13 +80,14 @@ ca=lerp(ca,.62,putih*.9);
 float kuning=max(smoothstep(e,-e,abs(p.y+150)-.25)*step(a.x,1560),0);
 ca=lerp(ca,float3(.55,.38,.03),kuning*.8);
 #undef KOTAK
-return lerp(c,ca,aspal*step(abs(z-14),3));
+return lerp(c,ca,aspal);
 '''
 PULAU_ARAH = BISING + '''
 float2 p=WP.xy/100; float px=max(length(fwidth(p)),.0001), datar=step(abs(WP.z/100-14),.05);
 float2 g=0; float l=90, t=9;
-for(int i=0;i<5;i++){
-  float k=saturate(l/(4*px)-.5)*(1-datar); float2 q=p/l+i*7.7; float o=B.satu(q);
+[loop] for(int i=0;i<5;i++){
+  if(l<=2*px||datar>0) break; // bobotnya nol
+  float k=saturate(l/(4*px)-.5); float2 q=p/l+i*7.7; float o=B.satu(q);
   g+=float2(B.satu(q+float2(.1,0))-o,B.satu(q+float2(0,.1))-o)/.1*t/l*k;
   l*=.37; t*=.34;
 }
@@ -121,8 +125,10 @@ return float3(saturate(a*3)*smoothstep(0,.04,H)*smoothstep(puncak,puncak*.35,H),
 '''
 # Isi: gumpalan dari pola 3D (Awan.h), ditipiskan lagi oleh rincian yang makin kecil di dekat kamera
 AWAN_ISI = '''
+if(K.x<=.12) return 0; // pinggir awan: hasilnya nol, tidak perlu membaca pola
 float3 x=WP/100+T*float3(14,5,0); float jauh=length(WP-KP)/100;
 float d=saturate((Texture3DSampleLevel(Pola,PolaSampler,x/3900,0).r*.9+.1-(1-K.x))/max(K.x,.01));
+if(d<=0) return 0;
 float r=Texture3DSampleLevel(Pola,PolaSampler,x/830,0).g;
 if(jauh<9000) r=lerp(r,Texture3DSampleLevel(Pola,PolaSampler,x/210,0).g,.35*saturate(2-jauh/4500));
 d=saturate((d-(1-r)*.42)/.58);

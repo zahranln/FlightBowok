@@ -1,15 +1,19 @@
 #include "JetPawn.h"
 #include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Glb.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Peta.h"
 #include "ProceduralMeshComponent.h"
+#include "RHI.h"
+#include "RenderCore.h"
 #include "Rinci.h"
 #include "UnrealClient.h"
 
@@ -31,6 +35,48 @@ void AJetPawn::BeginPlay()
 	Pilih(0);
 	Mulai(false);
 	bUji = FParse::Param(FCommandLine::Get(), TEXT("uji"));
+	bRinci = FParse::Param(FCommandLine::Get(), TEXT("rinci"));
+	if (!bUji) GConfig->GetBool(TEXT("Arcade"), TEXT("TanpaBatas"), bTanpaBatas, GGameUserSettingsIni);
+	if (FParse::Param(FCommandLine::Get(), TEXT("tanpabatas"))) bTanpaBatas = true;
+	BatasFps();
+}
+
+// 60 fps supaya laptop tidak panas dan kipasnya pelan. -tanpabatas di baris perintah: untuk mengukur fps tertinggi
+void AJetPawn::BatasFps()
+{
+	GEngine->SetMaxFPS(bTanpaBatas ? 0 : 60);
+}
+
+// Menu Esc: panah atau mouse untuk memilih, Enter atau klik untuk menjalankan
+void AJetPawn::Menu(APlayerController* PC)
+{
+	const auto Baru = [&](const FKey& A, const FKey& B) { return PC->WasInputKeyJustPressed(A) || PC->WasInputKeyJustPressed(B); };
+	const auto Buka = [&](bool b) { bMenu = b; Pilihan = 0; PC->bShowMouseCursor = b; };
+	if (Baru(EKeys::Escape, EKeys::Gamepad_Special_Right)) { Buka(!bMenu); return; }
+	if (!bMenu) return;
+	if (Baru(EKeys::Up, EKeys::Gamepad_DPad_Up)) Pilihan = (Pilihan + 2) % 3;
+	if (Baru(EKeys::Down, EKeys::Gamepad_DPad_Down)) Pilihan = (Pilihan + 1) % 3;
+	bool bJalan = Baru(EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom);
+	FVector2D T;
+	int32 W = 0, H = 0;
+	PC->GetViewportSize(W, H);
+	if (PC->GetMousePosition(T.X, T.Y))
+	{
+		const bool bKlik = PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+		for (int32 I = 0; I < 3; I++) if ((bKlik || T != Tikus) && KotakMenu(I, W, H).IsInside(T)) { Pilihan = I; bJalan |= bKlik; }
+		Tikus = T;
+	}
+	if (!bJalan) return;
+	if (Pilihan == 0) Buka(false);
+	else if (Pilihan == 2) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
+	else
+	{
+		bTanpaBatas = !bTanpaBatas;
+		BatasFps();
+		if (bUji) { UE_LOG(LogUji, Display, TEXT("menu: batas fps %s"), bTanpaBatas ? TEXT("tidak ada") : TEXT("60")); return; }
+		GConfig->SetBool(TEXT("Arcade"), TEXT("TanpaBatas"), bTanpaBatas, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
 }
 
 FString AJetPawn::NamaJet() const { return UTF8_TO_TCHAR(Fisika::Semua[Nomor].Nama); }
@@ -161,7 +207,6 @@ Fisika::Kendali AJetPawn::Tombol(APlayerController* PC, float Dt)
 	if (Baru(EKeys::H, EKeys::Gamepad_DPad_Up)) bBantuan = !bBantuan;
 	if (Baru(EKeys::R, EKeys::Gamepad_Special_Left)) Mulai(false);
 	if (Baru(EKeys::L, EKeys::Gamepad_DPad_Down)) Mulai(true);
-	if (Baru(EKeys::Escape, EKeys::Gamepad_Special_Right)) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
 	const FKey Angka[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
 	int32 Mau = -1;
 	for (int32 I = 0; I < FMath::Min(Fisika::Banyak, 9); I++) if (PC->WasInputKeyJustPressed(Angka[I])) Mau = I;
@@ -184,8 +229,9 @@ void AJetPawn::Tick(float Dt)
 	Umur += Dt;
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) return;
-	const Fisika::Kendali C = bUji ? Fisika::Kendali() : Tombol(PC, Dt);
-	if (!bJatuh)
+	Menu(PC);
+	const Fisika::Kendali C = bUji || bMenu ? Fisika::Kendali() : Tombol(PC, Dt);
+	if (!bJatuh && !bMenu)
 	{
 		const int32 N = FMath::CeilToInt(Dt / .01f);
 		for (int32 I = 0; I < N && !bJatuh; I++)
@@ -220,8 +266,15 @@ void AJetPawn::Uji(float Dt)
 		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("atas-awan"), 5, false, .4f, .12f, 0, 0, {-9000, -9000, 5200}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}},
 		{TEXT("f22-gerak"), 0, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
 		{TEXT("f14-gerak"), 1, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
+		{TEXT("menu"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
 	};
 	Lama += Dt;
+	if (Adegan == UE_ARRAY_COUNT(Semua) - 1)
+	{
+		// buka menu, lalu batas fps dilepas dan dipasang lagi lewat tombol sungguhan; hasilnya di log
+		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.3f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Enter}};
+		for (const auto& K : Tekan) if (Lama - Dt <= K.T && Lama > K.T) for (const EInputEvent E : {IE_Pressed, IE_Released}) CastChecked<APlayerController>(GetController())->InputKey(K.Key, E, 1, false);
+	}
 	if (Adegan >= 0)
 	{
 		const FAdegan& A = Semua[Adegan];
@@ -229,14 +282,15 @@ void AJetPawn::Uji(float Dt)
 		Tunduk = A.Tunduk;
 		J.ab = A.Ab;
 		if (A.bGerak) { J.q = .6 * FMath::Sin(Lama * 5); J.r = 2 * FMath::Sin(Lama * 3); J.y = .15 * FMath::Sin(Lama * 4); } // semua sirip bergerak terus
-		if (Lama > 5) { Gambar++; Waktu += GetWorld()->GetDeltaSeconds(); } // 5 detik pertama: tunggu tekstur, awan, dan terang layar
+		if (Lama > 5 && Lama < 8) { Gambar++; Waktu += GetWorld()->GetDeltaSeconds(); CpuGame += FPlatformTime::ToMilliseconds(GGameThreadTime); CpuGambar += FPlatformTime::ToMilliseconds(GRenderThreadTime); Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); } // 5 detik pertama: tunggu tekstur, awan, dan terang layar
 		if (Gambar && Lama - Dt <= 8 && Lama > 8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Uji") / (FString(A.Nama) + TEXT(".png")), true, false);
+		if (bRinci && Lama - Dt <= 8.5f && Lama > 8.5f) GEngine->Exec(GetWorld(), TEXT("ProfileGPU")); // rincian waktu GPU per tahap, masuk log
 		if (Lama < 9) return;
 		float Geser = 0; // jarak terjauh sirip, sayap, dan nosel dari engselnya
 		for (const auto& B : Bagian) Geser = FMath::Max(Geser, (float)FVector::Dist(B.Value->GetRelativeLocation(), Asal[B.Key].GetLocation()));
-		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps, %s, sirip bergeser %.2f cm%s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), bJatuh ? *Kabar : TEXT("terbang"), Geser, Geser > 1 ? TEXT(" GAGAL") : TEXT(""));
+		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps (GPU %.1f, CPU game %.1f, CPU gambar %.1f ms), %s, sirip bergeser %.2f cm%s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), Gpu / FMath::Max(Gambar, 1), CpuGame / FMath::Max(Gambar, 1), CpuGambar / FMath::Max(Gambar, 1), bJatuh ? *Kabar : TEXT("terbang"), Geser, Geser > 1 ? TEXT(" GAGAL") : TEXT(""));
 	}
-	Lama = Waktu = 0;
+	Lama = Waktu = CpuGame = CpuGambar = Gpu = 0;
 	Gambar = 0;
 	if (++Adegan >= UE_ARRAY_COUNT(Semua)) { FPlatformMisc::RequestExit(false); Adegan = 0; return; }
 	const FAdegan& A = Semua[Adegan];
@@ -318,7 +372,7 @@ void AJetPawn::Kamera(float Dt)
 		F = Norm(J.p + U * (Jauh * .075) - P);
 		U = Norm(U - F * Dot(U, F));
 	}
-	const double G = bJatuh ? 0 : J.ab * .0011 + Jepit(std::abs(J.g) - 4, 0, 5) * .0006 + (J.ground ? std::min(J.V, 80.) * .000012 : 0);
+	const double G = bJatuh || bMenu ? 0 : J.ab * .0011 + Jepit(std::abs(J.g) - 4, 0, 5) * .0006 + (J.ground ? std::min(J.V, 80.) * .000012 : 0);
 	F = Norm(F + U * ((FMath::FRand() - .5) * G) + Cross(U, F) * ((FMath::FRand() - .5) * G));
 	Mata->SetWorldLocationAndRotation(KeUnreal(P), FRotationMatrix::MakeFromXZ(KeUnreal(F), KeUnreal(U)).ToQuat());
 	Mata->SetFieldOfView((float)((Pandangan == 2 ? 72 : 62) + Jepit(J.V / 400, 0, 1) * 14 + J.ab * 4) * 1.25f); // Unreal memakai sudut mendatar

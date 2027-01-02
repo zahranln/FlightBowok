@@ -207,7 +207,7 @@ void AJetPawn::Tick(float Dt)
 // Arcade.uproject -game -uji: terbang sendiri lewat beberapa adegan, mengambil gambar ke Saved/Uji dan menulis fps ke log, lalu keluar
 void AJetPawn::Uji(float Dt)
 {
-	struct FAdegan { const TCHAR* Nama; int32 Jet; bool bLandasan; float Putar, Tunduk, Ab; int32 Pandangan; Fisika::Vek P; };
+	struct FAdegan { const TCHAR* Nama; int32 Jet; bool bLandasan; float Putar, Tunduk, Ab; int32 Pandangan; Fisika::Vek P; bool bGerak; };
 	static const FAdegan Semua[] = {
 		{TEXT("f22-belakang"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
 		{TEXT("f22-depan"), 0, false, 2.6f, .15f, 0, 0, {-7000, -3500, 900}},
@@ -218,6 +218,8 @@ void AJetPawn::Uji(float Dt)
 		{TEXT("rendah-laut"), 4, false, 0, 0, 1, 0, {-9500, -500, 90}},
 		{TEXT("hidung"), 5, false, 0, 0, 0, 2, {-7000, -3500, 900}},
 		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("atas-awan"), 5, false, .4f, .12f, 0, 0, {-9000, -9000, 5200}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}},
+		{TEXT("f22-gerak"), 0, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
+		{TEXT("f14-gerak"), 1, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
 	};
 	Lama += Dt;
 	if (Adegan >= 0)
@@ -226,10 +228,13 @@ void AJetPawn::Uji(float Dt)
 		Putar = A.Putar;
 		Tunduk = A.Tunduk;
 		J.ab = A.Ab;
+		if (A.bGerak) { J.q = .6 * FMath::Sin(Lama * 5); J.r = 2 * FMath::Sin(Lama * 3); J.y = .15 * FMath::Sin(Lama * 4); } // semua sirip bergerak terus
 		if (Lama > 5) { Gambar++; Waktu += GetWorld()->GetDeltaSeconds(); } // 5 detik pertama: tunggu tekstur, awan, dan terang layar
 		if (Gambar && Lama - Dt <= 8 && Lama > 8) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Uji") / (FString(A.Nama) + TEXT(".png")), true, false);
 		if (Lama < 9) return;
-		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps, %s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), bJatuh ? *Kabar : TEXT("terbang"));
+		float Geser = 0; // jarak terjauh sirip, sayap, dan nosel dari engselnya
+		for (const auto& B : Bagian) Geser = FMath::Max(Geser, (float)FVector::Dist(B.Value->GetRelativeLocation(), Asal[B.Key].GetLocation()));
+		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps, %s, sirip bergeser %.2f cm%s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), bJatuh ? *Kabar : TEXT("terbang"), Geser, Geser > 1 ? TEXT(" GAGAL") : TEXT(""));
 	}
 	Lama = Waktu = 0;
 	Gambar = 0;

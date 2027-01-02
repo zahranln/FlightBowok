@@ -339,7 +339,7 @@ void AJetPawn::Uji(float Dt)
 		{TEXT("kapal-atas"), 7, false, 0, .05f, 0, 0, {Dek::X - 330, Dek::Y + 170, 95}, false, 3},
 		{TEXT("kapal-katapel"), 4, false, 2.4f, .12f, 0, 0, {}, false, 1},
 		{TEXT("kapal-luncur"), 0, false, .7f, .1f, 1, 0, {}, false, 1},
-		{TEXT("kapal-kawat"), 1, false, 2.5f, .35f, 0, 0, {}, false, 2},
+		{TEXT("kapal-kawat"), 1, false, 2.5f, .35f, 0, 0, {Dek::X, Dek::Y, 900}, false, 2},
 		{TEXT("menukik"), 0, false, 0, 0, 0, 0, {-7000, -3500, 2500}},
 		{TEXT("stall"), 3, false, .5f, 0, 0, 0, {-7000, -3500, 900}},
 		{TEXT("kamera"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},

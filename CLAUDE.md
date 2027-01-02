@@ -25,6 +25,7 @@ Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakt
 - `Halus.h` (menghaluskan model), `Rinci.h` (nosel baru), `Peta.h` (bentuk pulau), `Awan.h` (pola gumpalan awan), dan `Fisika.h` sengaja tanpa Unreal supaya bisa diuji di cloud. Sisanya hanya bisa dikompilasi di PC yang ada Unreal.
 - Model dibaca langsung dari `arcade/Model/<file>.glb` kalau ada, kalau tidak dari `src/`, lalu dihaluskan waktu dimuat (`Glb.cpp`). Tidak ada import `.uasset`.
 - Bahan (material) ditulis di `Content/Python/bahan.py`, dibuat Unreal sendiri waktu editor dibuka. Cek HLSL-nya: `python3 arcade/uji/bahan.py` (butuh glslang-tools).
+- Main: klik dua kali `arcade/Main.cmd` (merakit, membuat bahan, lalu membuka game; butuh Unreal di `D:\UE_4.27` atau `UE`).
 - Uji di Unreal: `UE4Editor.exe Arcade.uproject -game -uji -RenderOffScreen -nosound -unattended -log`. Gambarnya di `arcade/Saved/Uji`, fps-nya di `arcade/Saved/Logs`.
 - Sumbu: fisika x timur, y utara, z atas (m). Unreal y dibalik dan cm: `KeUnreal()`. GLB ke Unreal: (z, -x, y).
 

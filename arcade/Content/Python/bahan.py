@@ -29,7 +29,7 @@ float2 g=0; float angin=.55+.9*B.banyak(p/2300), l=120;
 p+=(float2(B.banyak(p/1100),B.banyak(p/1100+31))-.5)*260; // dibelokkan supaya ombaknya tidak berbaris rapi dari atas
 for(int i=0;i<16;i++){
   float a=.6+sin(i*2.399)*1.55, k=6.2832/l; float2 d=float2(cos(a),sin(a));
-  g+=d*cos(k*dot(p,d)+sqrt(9.81*k)*T+i*1.7)*lerp(.014,.055,saturate(i/8.))*saturate(l/(5*piksel)-.4)*(.4+1.2*B.satu(p/(l*3)+i*5.3));
+  g+=d*cos(k*dot(p,d)+sqrt(9.81*k)*T+i*1.7+B.satu(p/(l*2.2)+i*9.1)*5)*lerp(.014,.055,saturate(i/8.))*saturate(l/(5*piksel)-.4)*(.4+1.2*B.satu(p/(l*3)+i*5.3));
   l*=.70;
 }
 g*=angin*lerp(1,.45,saturate(jauh/9000));
@@ -44,7 +44,7 @@ c=lerp(c,float3(.30,.34,.26),smoothstep(.94,1.,d)*.6);
 c*=.85+.3*B.banyak(p/700);
 float ombak=sin((d*55)+T*.7+B.satu(p/60)*5), pinggir=smoothstep(.9,.985,d);
 float buih=pinggir*smoothstep(.35,.95,ombak*.5+.5)*B.banyak(p/5+T*.15)*1.5;
-float topi=smoothstep(.74,.80,B.banyak(p/float2(9,5)+T*.25))*smoothstep(.5,.75,B.banyak(p/900))*saturate(1-jauh/2500)*.4;
+float topi=smoothstep(.74,.80,B.banyak(p/float2(9,5)+T*.25))*smoothstep(.5,.75,B.banyak(p/900))*saturate(1-jauh/900)*.4;
 return lerp(c,float3(.75,.8,.8),saturate(buih+topi));
 '''
 # ombak yang terlalu kecil untuk digambar jadi kilau yang melebar
@@ -111,12 +111,9 @@ return (c*pow(1-t,1.6)*.55+float3(1,.78,.6)*kotak*1.6)*tepi*kedip*Kuat*22;
 '''
 
 # ---------- awan: gumpalan besar berdasar rata, dengan langit kosong di antaranya supaya pulaunya tetap kelihatan dari atas
-# Kasar: letak dan tinggi awan (murah, menentukan bagian langit yang dilewati). H: 0 dasar lapisan, 1 puncaknya
-AWAN_KASAR = BISING + '''
-float2 p=WP.xy/100+T*float2(14,5);
-p+=(float2(B.banyak(p/6000+9),B.banyak(p/6000+40))-.5)*3600;
-float c=B.banyak(p/15000)*.58+B.satu(p/3600)*.30+B.satu(p/1300+7)*.12;
-float a=smoothstep(.455,.69,c), puncak=lerp(.12,1,a);
+# Kasar: letak dan tinggi awan (murah, menentukan bagian langit yang dilewati), digeser supaya langit di tempat mulai cerah. H: 0 dasar lapisan, 1 puncaknya
+AWAN_KASAR = '''
+float a=Texture2DSampleLevel(Letak,LetakSampler,frac((WP.xy/100+float2(8875,31190)+T*float2(14,5))/120000),0).r, puncak=lerp(.12,1,a);
 return float3(saturate(a*3)*smoothstep(0,.04,H)*smoothstep(puncak,puncak*.35,H),a,0);
 '''
 # Isi: gumpalan dari pola 3D (Awan.h), ditipiskan lagi oleh rincian yang makin kecil di dekat kamera
@@ -126,11 +123,17 @@ float d=saturate((Texture3DSampleLevel(Pola,PolaSampler,x/3900,0).r*.9+.1-(1-K.x
 float r=Texture3DSampleLevel(Pola,PolaSampler,x/830,0).g;
 if(jauh<9000) r=lerp(r,Texture3DSampleLevel(Pola,PolaSampler,x/210,0).g,.35*saturate(2-jauh/4500));
 d=saturate((d-(1-r)*.42)/.58);
+d*=smoothstep(.12,.45,K.x); // tanpa ini ujung atasnya jadi serpihan lepas
 return saturate(d*2.5)*(.35+.65*H)*Tebal;
 '''
 
 # glTF: hijau ke atas. Unreal: hijau ke bawah
 TIMBUL = 'float3 n=W*2-1; n.y=-n.y; return normalize(n);'
+
+
+# Jenisnya mengikuti gambar putih bawaan; peta timbul dan kilap dikirim kode sebagai angka biasa (tanpa sRGB)
+def jenis_putih():
+    return unreal.MaterialSamplerType.SAMPLERTYPE_COLOR if unreal.load_asset(PUTIH).get_editor_property('srgb') else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
 
 
 class Bahan:
@@ -158,11 +161,8 @@ class Bahan:
     def warna(self, nama, *nilai):
         return self.node('VectorParameter', parameter_name=nama, default_value=unreal.LinearColor(*nilai))
 
-    # Jenisnya mengikuti gambar putih bawaan; peta timbul dan kilap dikirim kode sebagai angka biasa (tanpa sRGB)
     def gambar(self, nama, uv=None):
-        putih = unreal.load_asset(PUTIH)
-        jenis = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR if putih.get_editor_property('srgb') else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
-        n = self.node('TextureSampleParameter2D', parameter_name=nama, texture=putih, sampler_type=jenis)
+        n = self.node('TextureSampleParameter2D', parameter_name=nama, texture=unreal.load_asset(PUTIH), sampler_type=jenis_putih())
         if uv:
             self.sambung(uv, '', n, '')
         return n
@@ -246,9 +246,10 @@ def api(versi):
 def awan(versi):
     b = Bahan('M_Awan', material_domain=unreal.MaterialDomain.MD_VOLUME, blend_mode=unreal.BlendMode.BLEND_ADDITIVE)
     wp, t, letak = b.node('WorldPosition'), b.node('Time'), b.node('CloudSampleAttribute')
-    kasar = b.hlsl(AWAN_KASAR, {'WP': wp, 'T': t, 'H': (letak, 'NormAltitudeInLayer')})
+    peta = b.node('TextureObjectParameter', parameter_name='Letak', texture=unreal.load_asset(PUTIH), sampler_type=jenis_putih())
+    kasar = b.hlsl(AWAN_KASAR, {'WP': wp, 'T': t, 'H': (letak, 'NormAltitudeInLayer'), 'Letak': peta})
     luar = b.node('VolumetricAdvancedMaterialOutput', const_phase_g=.62, const_phase_g2=-.25, const_phase_blend=.4, multi_scattering_approximation_octave_count=2,
-                  const_multi_scattering_contribution=.6, const_multi_scattering_occlusion=.35, const_multi_scattering_eccentricity=.5, ground_contribution=True, gray_scale_material=True)
+                  const_multi_scattering_contribution=.7, const_multi_scattering_occlusion=.27, const_multi_scattering_eccentricity=.5, ground_contribution=True, gray_scale_material=True)
     b.sambung(kasar, '', luar, 'ConservativeDensity')
     pola = b.node('TextureObjectParameter', parameter_name='Pola', texture=unreal.load_asset(POLA), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     isi = b.hlsl(AWAN_ISI, {'WP': wp, 'KP': b.node('CameraPositionWS'), 'T': t, 'H': (letak, 'NormAltitudeInLayer'), 'K': (b.node('VolumetricAdvancedMaterialInput'), 'ConservativeDensity'), 'Pola': pola, 'Tebal': b.angka('Tebal', .06)}, 1)

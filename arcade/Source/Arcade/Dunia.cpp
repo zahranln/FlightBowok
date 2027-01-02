@@ -48,13 +48,12 @@ ADunia::ADunia()
 
 	Gumpalan = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Awan")); // bahannya M_Awan, dipasang Mendung()
 	Gumpalan->SetupAttachment(Akar);
-	Gumpalan->LayerBottomAltitude = 1.5f; // km
+	Gumpalan->LayerBottomAltitude = 2.1f; // km, di atas hampir semua puncak gunung
 	Gumpalan->LayerHeight = 4.2f;
-	Gumpalan->ViewSampleCountScale = 1.5f;
 
 	Kabut = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Kabut"));
 	Kabut->SetupAttachment(Akar);
-	Kabut->FogDensity = .006f;
+	Kabut->FogDensity = .004f;
 	Kabut->FogHeightFalloff = .04f;
 	Kabut->FogInscatteringColor = Kabut->DirectionalInscatteringColor = FLinearColor::Black; // warnanya dari langit
 
@@ -68,7 +67,8 @@ ADunia::ADunia()
 	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = .6f;
 	S.bOverride_AutoExposureSpeedUp = true; S.AutoExposureSpeedUp = 2;
 	S.bOverride_VignetteIntensity = true; S.VignetteIntensity = .3f;
-	S.bOverride_ColorSaturation = true; S.ColorSaturation = FVector4(1.06f, 1.06f, 1.06f, 1);
+	S.bOverride_ColorSaturation = true; S.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1);
+	S.bOverride_ColorContrast = true; S.ColorContrast = FVector4(1.05f, 1.05f, 1.05f, 1);
 	S.bOverride_ScreenSpaceReflectionIntensity = true; S.ScreenSpaceReflectionIntensity = 100;
 	S.bOverride_ScreenSpaceReflectionQuality = true; S.ScreenSpaceReflectionQuality = 60;
 
@@ -111,6 +111,10 @@ void ADunia::Mendung()
 	T->UpdateResource();
 	UMaterialInstanceDynamic* B = UMaterialInstanceDynamic::Create(AmbilBahan(TEXT("M_Awan")), this);
 	B->SetTextureParameterValue(TEXT("Pola"), T);
+	TArray<uint8> Atas;
+	Atas.SetNumUninitialized(Awan::SisiLetak * Awan::SisiLetak * 4);
+	ParallelFor(Awan::SisiLetak, [&](int32 Y) { for (int32 X = 0; X < Awan::SisiLetak; X++) FMemory::Memset(&Atas[(Y * Awan::SisiLetak + X) * 4], Awan::Letak(X, Y), 4); });
+	B->SetTextureParameterValue(TEXT("Letak"), BuatTekstur(Awan::SisiLetak, Awan::SisiLetak, Atas.GetData(), false, false));
 	Gumpalan->SetMaterial(B);
 }
 

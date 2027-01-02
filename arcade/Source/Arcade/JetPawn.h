@@ -20,6 +20,7 @@ public:
 	FVector KeUnreal(const Fisika::Vek& V) const { return FVector((float)V.x, (float)-V.y, (float)V.z) * 100; }
 
 	Fisika::Jet J;
+	double Tukik = 0; // rasa menukik, 0 sampai 1 dari laju turunnya: pandangan melebar, bergetar halus, dan garis angin muncul
 	FString Kabar; // pesan besar di layar, misalnya waktu jatuh
 	bool bBantuan = true;
 	bool bTanpaBatas = false; // setelan di menu: fps tidak dibatasi, diingat di GameUserSettings.ini
@@ -52,6 +53,7 @@ private:
 	bool bJatuh = false;
 	bool bApi = false, bTanah = false, bRodaGerak = false, bCepat = false, bHancur = false; // keadaan di gambar sebelumnya, supaya bunyi sekali jadi tidak berulang
 	bool bLurus = false; // kamera sedang kembali ke depan
+	double Ringan = 0; // 0 sampai 1: G hilang atau negatif, jet turun duluan dan kameranya tertinggal di atas
 	Fisika::Vek CamF, CamU; // arah kamera, menyusul arah jet pelan-pelan
 	float Putar = 0, Tunduk = 0, Umur = 0;
 	// mode uji (-uji di baris perintah): nomor adegan, lama adegan, jumlah gambar dan waktu untuk menghitung fps

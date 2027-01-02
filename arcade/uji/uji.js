@@ -22,6 +22,9 @@ for(const[k,jet]of Object.entries(game.JETS))for(const naik of[-60,0,50,80])for(
  const s=Math.sin(naik/57.3),c=Math.cos(naik/57.3),m=Math.cos(putar/57.3),n=Math.sin(putar/57.3),f=[c,0,s],j={p:[0,0,6000],v:f.map(x=>x*45),f,u:[-s*m,n,c*m],q:0,r:0,y:0,thr:0,ab:0,gear:0,gearPos:0,ground:false,wing:0,sweep:0,t:0};
  let maks=0;for(let i=0;i<2200;i++){game.step(j,{pitch:i<300?pitch:0,roll:i<300?.5:0,yaw:0,thr:0,ab:0,brake:0,man:0},.01,-1e5,jet);if(i>700)maks=Math.max(maks,acos(j.f.reduce((t,x,i)=>t+x*j.v[i],0)/Math.hypot(...j.v)))}
  if(!(maks<30))gagal.push(`${k} stall naik ${naik} miring ${putar} stik ${pitch}: hidung menyimpang ${maks.toFixed(0)} derajat dari arah terbang`)}
+// S harus menurunkan hidung hampir secepat W menaikkannya
+for(const[k,jet]of Object.entries(game.JETS)){const d=[1,-1].map(pitch=>{const j={p:[0,0,5000],v:[170,0,0],f:[1,0,0],u:[0,0,1],q:0,r:0,y:0,thr:.7,ab:0,gear:0,gearPos:0,ground:false,wing:0,sweep:0,t:0};
+ for(let i=0;i<100;i++)game.step(j,{pitch,roll:0,yaw:0,thr:0,ab:0,brake:0,man:0},.01,-1e5,jet);return Math.asin(j.f[2])});if(!(-d[1]>.6*d[0]))gagal.push(`${k}: sedetik W ${(d[0]*57.3).toFixed(0)} derajat, S cuma ${(d[1]*57.3).toFixed(0)}`)}
 const exe=path.join(os.tmpdir(),'uji-arcade-'+process.pid);run('g++',['-std=c++14','-Wall','-Wextra','-Werror','-O1','-ffp-contract=off',path.join(__dirname,'uji.cpp'),'-o',exe],{stdio:'inherit'});
 try{run(exe,['bentuk'],{encoding:'utf8'})}catch(e){gagal.push('bentuk: '+(e.stdout||e.message).trim())}
 const dapat=run(exe,{input:masuk.join('\n'),encoding:'utf8'}).trim().split('\n').map(l=>l.split(' ').map(Number));fs.rmSync(exe);

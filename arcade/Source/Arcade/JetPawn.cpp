@@ -195,6 +195,7 @@ void AJetPawn::Mulai(bool bLandasan)
 	CamF = J.f;
 	CamU = J.u;
 	Putar = Tunduk = 0;
+	Tukik = Ringan = 0;
 	bLurus = bJatuh = false;
 	Kabar.Empty();
 }
@@ -326,6 +327,7 @@ void AJetPawn::Uji(float Dt)
 		{TEXT("f15"), 2, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("mig29"), 6, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("su57"), 7, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}}, {TEXT("atas-awan"), 5, false, .4f, .12f, 0, 0, {-9000, -9000, 5200}}, {TEXT("sr71"), 8, false, 2.3f, .2f, 0, 0, {-8500, -4500, 2900}},
 		{TEXT("f22-gerak"), 0, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
 		{TEXT("f14-gerak"), 1, false, 0, .6f, 1, 0, {-8500, -4500, 2900}, true},
+		{TEXT("menukik"), 0, false, 0, 0, 0, 0, {-7000, -3500, 2500}},
 		{TEXT("stall"), 3, false, .5f, 0, 0, 0, {-7000, -3500, 900}},
 		{TEXT("kamera"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
 		{TEXT("menu"), 0, false, 0, 0, 0, 0, {-7000, -3500, 900}},
@@ -349,6 +351,13 @@ void AJetPawn::Uji(float Dt)
 		Tombol(PC, Dt);
 		if (Lewat(2)) Naik = Tunduk;
 		if (Lewat(6)) UE_LOG(LogUji, Display, TEXT("kamera: stik ke atas %.2f, dua detik kemudian %.2f, %.0f m di atas jet, sesudah stik ditekan %.2f%s"), Naik, Diam, Tinggi, Tunduk, Naik > .3f && Diam == Naik && Tinggi > 8 && Tunduk == 0 ? TEXT("") : TEXT(" GAGAL"));
+	}
+	if (Adegan == UE_ARRAY_COUNT(Semua) - 4)
+	{
+		// menukik 45 derajat di 900 km/jam, tingginya ditahan supaya tidak sampai laut: pandangan melebar dan garis angin terlihat di gambar
+		if (Lama - Dt <= 0) { J.f = Fisika::Norm({.53, .47, -.7}); J.u = Fisika::Norm(Fisika::Vek{0, 0, 1} - J.f * J.f.z); J.v = J.f; }
+		J.v = Fisika::Norm(J.v) * 250; J.p.z = 2500; J.adaHold = false;
+		if (Lama - Dt <= 8 && Lama > 8) UE_LOG(LogUji, Display, TEXT("menukik: turun %.0f m/dtk, rasa %.2f%s"), J.sink, Tukik, Tukik > .5 ? TEXT("") : TEXT(" GAGAL"));
 	}
 	if (Adegan == UE_ARRAY_COUNT(Semua) - 3)
 	{
@@ -440,6 +449,12 @@ void AJetPawn::Kamera(float Dt)
 	CamF = Norm(CamF * (1 - S) + J.f * S);
 	CamU = Norm(CamU * (1 - S) + J.u * S);
 	CamU = Norm(CamU - CamF * Dot(CamU, CamF));
+	if (!bMenu)
+	{
+		const double K = FMath::Min(1.f, Dt * 3);
+		Tukik += ((J.ground || bJatuh ? 0 : Jepit((J.sink - 20) / 100, 0, 1)) - Tukik) * K;
+		Ringan += ((J.ground || bJatuh ? 0 : Jepit((1 - J.g) / 4, 0, 1)) - Ringan) * K;
+	}
 	Vek F, U, P;
 	if (Pandangan == 2)
 	{
@@ -458,10 +473,11 @@ void AJetPawn::Kamera(float Dt)
 		P = J.p - F * Jauh + U * (Jauh * .2);
 		P.z = std::max(P.z, Peta::Permukaan(P.x, P.y) + 1.2);
 		F = Norm(J.p + U * (Jauh * .075) - P);
+		P = P + U * (Jauh * .12 * Ringan);
 		U = Norm(U - F * Dot(U, F));
 	}
-	const double G = bJatuh || bMenu ? 0 : J.ab * .0011 + Jepit(std::abs(J.g) - 4, 0, 5) * .0006 + (J.ground ? std::min(J.V, 80.) * .000012 : 0) + Goncangan() * .005;
+	const double G = bJatuh || bMenu ? 0 : J.ab * .0011 + Jepit(std::abs(J.g) - 4, 0, 5) * .0006 + (J.ground ? std::min(J.V, 80.) * .000012 : 0) + Goncangan() * .005 + (bMenu ? 0 : Tukik * .0012);
 	F = Norm(F + U * ((FMath::FRand() - .5) * G) + Cross(U, F) * ((FMath::FRand() - .5) * G));
 	Mata->SetWorldLocationAndRotation(KeUnreal(P), FRotationMatrix::MakeFromXZ(KeUnreal(F), KeUnreal(U)).ToQuat());
-	Mata->SetFieldOfView((float)((Pandangan == 2 ? 72 : 62) + Jepit(J.V / 400, 0, 1) * 14 + J.ab * 4) * 1.25f); // Unreal memakai sudut mendatar
+	Mata->SetFieldOfView((float)((Pandangan == 2 ? 72 : 62) + Jepit(J.V / 400, 0, 1) * 14 + J.ab * 4 + Tukik * 9) * 1.25f); // Unreal memakai sudut mendatar
 }

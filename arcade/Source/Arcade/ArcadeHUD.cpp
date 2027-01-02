@@ -1,10 +1,12 @@
 #include "ArcadeHUD.h"
 #include "Camera/PlayerCameraManager.h"
+#include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "GameFramework/PlayerController.h"
 #include "JetPawn.h"
+#include "RenderUtils.h"
 
 // Rata: 0 kiri, .5 tengah, 1 kanan
 void AArcadeHUD::Tulis(const FString& Teks, float X, float Y, float Besar, float Rata, const FLinearColor& Warna)
@@ -56,7 +58,9 @@ void AArcadeHUD::DrawHUD()
 	{
 		// garis angin waktu menukik: butir udara yang diam di dunia, diulang tiap 60 m di sekitar kamera
 		const FVector Mata = PlayerOwner->PlayerCameraManager->GetCameraLocation(), Ekor = P->KeUnreal(J.v) * .02f;
-		const float Kotak = 6000;
+		const FVector Badan = Project(P->GetActorLocation());
+		const float Kotak = 6000, KeJet = FVector::Dist(Mata, P->GetActorLocation());
+		TArray<FCanvasUVTri> Segitiga; // DrawLine selalu pekat, jadi garisnya segitiga tipis yang memudar ke ujung
 		FRandomStream Acak(7);
 		for (int32 I = 0; I < 90; I++)
 		{
@@ -65,8 +69,17 @@ void AArcadeHUD::DrawHUD()
 			const float Jarak = C.Size(), Terang = (float)P->Tukik * .4f * FMath::Clamp((Jarak - 500) / 500, 0.f, 1.f) * FMath::Clamp(2 - Jarak / 1500, 0.f, 1.f);
 			if (Terang < .02f) continue;
 			const FVector Q = Project(Mata + C), R = Project(Mata + C + Ekor);
-			if (Q.Z > 0 && R.Z > 0) DrawLine(Q.X, Q.Y, R.X, R.Y, FLinearColor(1, 1, 1, Terang), 1.5f * S);
+			const FVector2D Panjang(R.X - Q.X, R.Y - Q.Y);
+			if (Q.Z <= 0 || R.Z <= 0 || (Jarak > KeJet && Badan.Z > 0 && FVector2D(Q.X - Badan.X, Q.Y - Badan.Y).Size() < 260 * S)) continue; // tertutup badan jet
+			const FVector2D Tebal = FVector2D(-Panjang.Y, Panjang.X).GetSafeNormal() * 1.5f * S;
+			FCanvasUVTri G;
+			G.V0_Pos = FVector2D(Q.X, Q.Y) + Tebal; G.V1_Pos = FVector2D(Q.X, Q.Y) - Tebal; G.V2_Pos = FVector2D(R.X, R.Y);
+			G.V0_Color = G.V1_Color = FLinearColor(1, 1, 1, Terang); G.V2_Color = FLinearColor(1, 1, 1, 0);
+			Segitiga.Add(G);
 		}
+		FCanvasTriangleItem Semua(Segitiga, GWhiteTexture);
+		Semua.BlendMode = SE_BLEND_Translucent;
+		if (Segitiga.Num()) Canvas->DrawItem(Semua);
 	}
 	if (Layar(J.f, A)) { Garis(A.X - 12 * S, A.Y, A.X - 4 * S, A.Y, Hijau, 2 * S); Garis(A.X + 4 * S, A.Y, A.X + 12 * S, A.Y, Hijau, 2 * S); Garis(A.X, A.Y + 4 * S, A.X, A.Y + 12 * S, Hijau, 2 * S); }
 	if (J.V > 20 && Layar(Fisika::Norm(J.v), A))

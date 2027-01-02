@@ -12,4 +12,6 @@ def _coba(_dt):
     bahan.buat()
 
 
-_tunggu = unreal.register_slate_post_tick_callback(_coba)
+# waktu dijalankan dengan -game, alat editornya tidak ada
+if hasattr(unreal, 'EditorAssetLibrary'):
+    _tunggu = unreal.register_slate_post_tick_callback(_coba)

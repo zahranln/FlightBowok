@@ -64,7 +64,7 @@ ADunia::ADunia()
 	S.bOverride_BloomIntensity = true; S.BloomIntensity = .8f;
 	S.bOverride_MotionBlurAmount = true; S.MotionBlurAmount = .2f;
 	S.bOverride_MotionBlurMax = true; S.MotionBlurMax = 3;
-	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = .6f;
+	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = .3f;
 	S.bOverride_AutoExposureSpeedUp = true; S.AutoExposureSpeedUp = 2;
 	S.bOverride_VignetteIntensity = true; S.VignetteIntensity = .3f;
 	S.bOverride_ColorSaturation = true; S.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1);

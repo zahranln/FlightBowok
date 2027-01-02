@@ -77,7 +77,7 @@ void AArcadeHUD::DrawHUD()
 	if (!P->Kabar.IsEmpty()) Tulis(P->Kabar, X, H * .3f, 2 * S, .5f, Merah);
 	if (P->bBantuan)
 	{
-		const TCHAR* Baris[] = {TEXT("W S  dongak, tunduk      A D  miring      Q E  belok"), TEXT("X Z  gas      Spasi  afterburner      B  rem      T  manuver ekstrem"), TEXT("1 - 9  ganti pesawat      C  kamera      G  roda      F  sayap F-14"), TEXT("R  ulang di udara      L  mulai di landasan      H  tutup bantuan ini      Esc  menu dan setelan"), TEXT("Xbox: stik kiri terbang, stik kanan lihat, RT LT gas, A afterburner, B rem, X roda, Y kamera, LB RB belok, Start menu")};
+		const TCHAR* Baris[] = {TEXT("W S  dongak, tunduk      A D  miring      Q E  belok"), TEXT("X Z  gas      Spasi  afterburner      B  rem      T  manuver ekstrem"), TEXT("1 - 9  ganti pesawat      C  kamera      P  kamera lurus lagi      G  roda      F  sayap F-14"), TEXT("Mouse kiri ditahan  lihat sekeliling      R  ulang di udara      L  mulai di landasan      H  tutup bantuan ini      Esc  menu dan setelan"), TEXT("Xbox: stik kiri terbang, stik kanan lihat (ditekan: lurus lagi), RT LT gas, A afterburner, B rem, X roda, Y kamera, LB RB belok, Start menu")};
 		for (int32 I = 0; I < 5; I++) Tulis(Baris[I], 40 * S, 40 * S + I * 26 * S, S, 0, Putih);
 	}
 }

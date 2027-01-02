@@ -1,0 +1,64 @@
+#include "ArcadeHUD.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "JetPawn.h"
+
+// Rata: 0 kiri, .5 tengah, 1 kanan
+void AArcadeHUD::Tulis(const FString& Teks, float X, float Y, float Besar, float Rata, const FLinearColor& Warna)
+{
+	UFont* F = GEngine->GetLargeFont();
+	float W = 0, H = 0;
+	GetTextSize(Teks, W, H, F, Besar);
+	DrawText(Teks, FLinearColor(0, 0, 0, .6f), X - W * Rata + Besar, Y + Besar, F, Besar);
+	DrawText(Teks, Warna, X - W * Rata, Y, F, Besar);
+}
+
+void AArcadeHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	const AJetPawn* P = Cast<AJetPawn>(GetOwningPawn());
+	if (!P || !Canvas) return;
+	const Fisika::Jet& J = P->J;
+	const float W = Canvas->SizeX, H = Canvas->SizeY, S = H / 1080;
+	const FLinearColor Hijau(.45f, 1, .6f, .95f), Putih(1, 1, 1, .9f), Merah(1, .25f, .15f, 1);
+
+	// garis tempat jet menuju dan cakrawala, digambar di dunia supaya selalu pas
+	const auto Layar = [&](const Fisika::Vek& Arah, FVector2D& O) {
+		const FVector T = P->KeUnreal(J.p + Arah * 2000), Q = Project(T);
+		O = FVector2D(Q.X, Q.Y);
+		return Q.Z > 0;
+	};
+	FVector2D A, B;
+	if (Layar(J.f, A)) { DrawLine(A.X - 12 * S, A.Y, A.X - 4 * S, A.Y, Hijau, 2 * S); DrawLine(A.X + 4 * S, A.Y, A.X + 12 * S, A.Y, Hijau, 2 * S); DrawLine(A.X, A.Y + 4 * S, A.X, A.Y + 12 * S, Hijau, 2 * S); }
+	if (J.V > 20 && Layar(Fisika::Norm(J.v), A))
+		for (int32 I = 0; I < 16; I++)
+		{
+			const float T = I * PI / 8, U = (I + 1) * PI / 8;
+			DrawLine(A.X + FMath::Cos(T) * 8 * S, A.Y + FMath::Sin(T) * 8 * S, A.X + FMath::Cos(U) * 8 * S, A.Y + FMath::Sin(U) * 8 * S, Hijau, 2 * S);
+		}
+	const Fisika::Vek Datar = Fisika::Norm({J.f.x, J.f.y, 0}), Kiri = {-Datar.y, Datar.x, 0};
+	for (int32 D = -60; D <= 60; D += 10)
+	{
+		const double R = D * .017453292519943295;
+		const Fisika::Vek C = Datar * std::cos(R) + Fisika::Vek{0, 0, std::sin(R)};
+		const double L = D ? .05 : .12;
+		for (const double K : {-1., 1.}) if (Layar(C + Kiri * (K * L), A) && Layar(C + Kiri * (K * L * 2), B)) DrawLine(A.X, A.Y, B.X, B.Y, FLinearColor(.45f, 1, .6f, D ? .45f : .8f), 1.5f * S);
+	}
+
+	const float X = W / 2, Y = H / 2;
+	Tulis(FString::Printf(TEXT("%.0f"), J.V * 3.6), X - 330 * S, Y - 20 * S, 2 * S, 1, Hijau);
+	Tulis(TEXT("km/jam"), X - 330 * S, Y + 22 * S, S, 1, Hijau);
+	Tulis(FString::Printf(TEXT("M %.2f   G %.1f"), J.mach, J.g), X - 330 * S, Y + 46 * S, S, 1, Hijau);
+	Tulis(FString::Printf(TEXT("%.0f"), J.h), X + 330 * S, Y - 20 * S, 2 * S, 0, Hijau);
+	Tulis(TEXT("m di atas laut"), X + 330 * S, Y + 22 * S, S, 0, Hijau);
+	if (J.agl < 600) Tulis(FString::Printf(TEXT("tanah %.0f m"), J.agl), X + 330 * S, Y + 46 * S, S, 0, J.agl < 120 && J.sink > 15 ? Merah : Hijau);
+	Tulis(FString::Printf(TEXT("%s   GAS %.0f%%%s%s"), *P->NamaJet(), J.thr * 100, J.ab > .1 ? TEXT("   AFTERBURNER") : TEXT(""), J.gear > .5 ? TEXT("   RODA") : TEXT("")), X, H - 60 * S, 1.2f * S, .5f, Putih);
+	if (!P->Kabar.IsEmpty()) Tulis(P->Kabar, X, H * .3f, 2 * S, .5f, Merah);
+	if (P->bBantuan)
+	{
+		const TCHAR* Baris[] = {TEXT("W S  dongak, tunduk      A D  miring      Q E  belok"), TEXT("X Z  gas      Spasi  afterburner      B  rem      T  manuver ekstrem"), TEXT("1 - 9  ganti pesawat      C  kamera      G  roda      F  sayap F-14"), TEXT("R  ulang di udara      L  mulai di landasan      H  tutup bantuan ini      Esc  keluar"), TEXT("Xbox: stik kiri terbang, stik kanan lihat, RT LT gas, A afterburner, B rem, X roda, Y kamera, LB RB belok")};
+		for (int32 I = 0; I < 5; I++) Tulis(Baris[I], 40 * S, 40 * S + I * 26 * S, S, 0, Putih);
+	}
+	Tulis(P->Kredit(), W - 20 * S, H - 28 * S, .8f * S, 1, FLinearColor(1, 1, 1, .55f));
+}

@@ -14,7 +14,7 @@ ${ambil('function step(','function groundAt(')}
 return{JETS,step:(j,c,dt,g,J)=>{jet=J;return step(j,c,dt,g)}}`;
 const game=new Function(js)();
 const n=x=>{const t=String(x);return/[.e]/.test(t)?t:t+'.'};
-const isi='// Hasil node arcade/data.js, jangan diedit tangan\n'+Object.entries(game.JETS).map(([k,j])=>`{"${k}","${j.file}",${[j.hg,j.A,j.m,j.dry,j.ab,j.asli[0],j.naik??.7,j.kd,j.kt,j.cd??1,j.wv??.03*(j.cd??1),j.gm??8,j.rr??1,j.am??.5,j.tv??0,j.lipat??0].map(n).join(',')}},`).join('\n')+'\n';
+const isi='// Hasil node arcade/data.js, jangan diedit tangan\n'+Object.entries(game.JETS).map(([k,j])=>`{"${k}","${j.file}",${[j.hg,j.A,j.m,j.dry,j.ab,j.asli[0],j.naik??.7,j.kd,j.kt,j.cd??1,j.wv??.03*(j.cd??1),j.gm??8,j.rr??1,j.am??.5,j.tv??0,j.lipat??0,...j.eye,j.jauh??1].map(n).join(',')}},`).join('\n')+'\n';
 const F=path.join(__dirname,'Source/Arcade/Data.inl');
 module.exports={game,isi,F};
 if(require.main==module)fs.writeFileSync(F,isi);

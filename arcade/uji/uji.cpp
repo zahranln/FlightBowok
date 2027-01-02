@@ -108,9 +108,26 @@ static bool UjiPeta()
 	if (darat / n < .15 || darat / n > .35 || loncat > .2) { std::printf("peta aneh: darat %g, loncat %g\n", darat / n, loncat); return false; }
 	return true;
 }
+// Dinding 500 m di tengah dataran, matahari 45 derajat: bayangannya turun 1 m tiap meter menjauhi matahari, sisi yang terang tidak teduh
+static bool UjiBayangan()
+{
+	const int L = 101; const double k = 25;
+	for (int arah = 0; arah < 4; arah++)
+	{
+		const int dx = arah == 0 ? 1 : arah == 1 ? -1 : 0, dy = arah == 2 ? 1 : arah == 3 ? -1 : 0; std::vector<float> H(L * L, 0.f);
+		for (int j = 0; j < L; j++) H[dx ? j * L + 50 : 50 * L + j] = 500;
+		for (const double miring : {0., .6})
+		{
+			const double a = std::sqrt(1 - miring * miring); const auto S = Peta::Bayangan(H.data(), L, k, dx ? dx * a : miring, dx ? miring : dy * a, 1);
+			const auto di = [&](int n) { return (double)S[(50 - dy * n) * L + 50 - dx * n]; };
+			if (std::abs(di(8) - (500 - 200 / a)) > .1 || di(30) > 0 || di(-8) > 0) { std::printf("bayangan gunung salah: arah %d, %g %g %g\n", arah, di(8), di(30), di(-8)); return false; }
+		}
+	}
+	return true;
+}
 int main(int banyak, char**)
 {
-	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiAwan() && UjiBunyi() && UjiPeta() ? 0 : 1;
+	if (banyak > 1) return UjiHalus() && UjiRinci() && UjiBan() && UjiAwan() && UjiBunyi() && UjiPeta() && UjiBayangan() ? 0 : 1;
 	char k; const Pesawat* P = nullptr; Jet j;
 	while (std::scanf(" %c", &k) == 1)
 	{

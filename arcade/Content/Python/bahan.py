@@ -140,6 +140,16 @@ return saturate(d*2.5)*(.35+.65*H)*Tebal;
 TIMBUL = 'float3 n=W*2-1; n.y=-n.y; return normalize(n);'
 
 
+# Dek kapal induk: gambarnya cuma 4 cm per piksel, jadi butir pelapis antiselip 2 dan 6 cm ditambahkan di sini, hanya di dekat kamera
+BUTIR = BISING + '''
+float2 p=fmod(WP.xy,4096); float px=length(fwidth(WP.xy)); float2 k=saturate(1.6-px/float2(1.1,3));
+#define BUTIR_T(q) (B.satu((q)/1.9)*k.x*.9+B.satu((q)/6.1+7)*k.y*1.1)
+float o=BUTIR_T(p);
+'''
+BUTIR_WARNA = BUTIR + 'return C*(1+(o-.45*k.x-.55*k.y)*.55);'
+BUTIR_ARAH = BUTIR + 'return normalize(N+float3(o-BUTIR_T(p+float2(.5,0)),o-BUTIR_T(p+float2(0,.5)),0)*.9);'
+
+
 # Jenisnya mengikuti gambar putih bawaan; peta timbul dan kilap dikirim kode sebagai angka biasa (tanpa sRGB)
 def jenis_putih():
     return unreal.MaterialSamplerType.SAMPLERTYPE_COLOR if unreal.load_asset(PUTIH).get_editor_property('srgb') else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
@@ -209,13 +219,17 @@ class Bahan:
         unreal.EditorAssetLibrary.save_loaded_asset(self.m, False)
 
 
-def jet(nama, versi, bolong):
+def jet(nama, versi, bolong=False, butir=False):
     b = Bahan(nama, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED if bolong else unreal.BlendMode.BLEND_OPAQUE)
     warna, timbul, orm, faktor = b.gambar('Warna'), b.gambar('Timbul'), b.gambar('Orm'), b.warna('Faktor', 1, 1, 1, 1)
-    b.keluar(b.kali(warna, 'RGB', faktor), '', MP.MP_BASE_COLOR)
+    cat, arah = b.kali(warna, 'RGB', faktor), b.hlsl(TIMBUL, {'W': (timbul, 'RGB')})
+    if butir:
+        wp = b.node('WorldPosition')
+        cat, arah = b.hlsl(BUTIR_WARNA, {'WP': wp, 'C': cat}), b.hlsl(BUTIR_ARAH, {'WP': wp, 'N': arah})
+    b.keluar(cat, '', MP.MP_BASE_COLOR)
     b.keluar(b.kali(orm, 'B', b.angka('Logam', 1)), '', MP.MP_METALLIC)
     b.keluar(b.kali(orm, 'G', b.angka('Kasar', 1)), '', MP.MP_ROUGHNESS)
-    b.keluar(b.hlsl(TIMBUL, {'W': (timbul, 'RGB')}), '', MP.MP_NORMAL)
+    b.keluar(arah, '', MP.MP_NORMAL)
     b.keluar(b.hlsl('return lerp(1,A,P);', {'A': (orm, 'R'), 'P': b.angka('PakaiCelah', 0)}, 1), '', MP.MP_AMBIENT_OCCLUSION)
     if bolong:
         b.keluar(warna, 'A', MP.MP_OPACITY_MASK)
@@ -296,8 +310,9 @@ def buat():
     akhir = f'{JALUR}/M_Bangunan'  # dibuat paling belakang, jadi kalau ini ada dan versinya sama, semuanya sudah jadi
     if unreal.EditorAssetLibrary.does_asset_exist(akhir) and unreal.EditorAssetLibrary.get_metadata_tag(unreal.EditorAssetLibrary.load_asset(akhir), 'versi') == versi:
         return
-    jet('M_Pesawat', versi, False)
-    jet('M_PesawatBolong', versi, True)
+    jet('M_Pesawat', versi)
+    jet('M_PesawatBolong', versi, bolong=True)
+    jet('M_Dek', versi, butir=True)
     nosel(versi)
     kaca(versi)
     api(versi)

@@ -89,18 +89,18 @@ for a,t,l in KAT:
 n1,n2,n3,n4=bising(.6),bising(3),bising(40),bising(160);rata2=lambda a,c,v:np.clip((v-a)/(c-a),0,1)
 oli=rata2(1.1,1.9,bising(10)+.35*n2)*.5
 aus=np.clip(.86+.16*n2+.1*n1+.1*n3,0,1)*(1-.6*ban) # cat putih yang mengelupas dan tertutup karet
-L=.056*(1+.10*n1+.07*n2+.10*n3+.08*n4+.9*tambal)*(1-.35*sambung)*(1-.4*titik)
+L=.034*(1+.10*n1+.07*n2+.10*n3+.08*n4+.9*tambal)*(1-.35*sambung)*(1-.4*titik)
 C=L[...,None]*np.array([.97,1.,1.05]);lin=lambda c:np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4);C+=(lin(np.clip(CATW,0,1))*.8-C)*(CAT*aus)[...,None]
 C=C*(1-.72*ban-.62*jelaga*(1+.3*n3)-oli*.5).clip(.12)[...,None];m=besi*(1-.4*ban);C+=(np.array([.16,.155,.15])*(1+.25*n2+.2*n1)[...,None]-C)*(m*.8)[...,None]
 C+=(np.array([.22,.21,.2])-C)*(gores*.5)[...,None];C*=(1-.9*celah-.3*sambung*besi).clip(.05)[...,None];C+=(.012*(1+.5*n2)[...,None]-C)*lubang[...,None];C=C.clip(.002,1)
 srgb=np.where(C<=.0031308,C*12.92,1.055*C**(1/2.4)-.055)
 def setengah(a):return a.reshape(H//2,2,W//2,2,*a.shape[2:]).mean((1,3))
-tinggi=blur(rng.standard_normal((H,W)).astype('f4'),.9)*.9*(1-CAT*.6)*(1-besi)*(1-.5*ban)-titik*2.2-sambung*.8-celah*3+besi*.4;dy,dx=np.gradient(setengah(tinggi));N=np.stack([-dx*.55,dy*.55,np.ones_like(dx)],-1);N/=np.linalg.norm(N,axis=-1,keepdims=True)
+tinggi=blur(rng.standard_normal((H,W)).astype('f4'),.9)*.45*(1-CAT*.6)*(1-besi)*(1-.5*ban)-titik*2.2-sambung*.8-celah*3+besi*.4;dy,dx=np.gradient(setengah(tinggi));N=np.stack([-dx*.55,dy*.55,np.ones_like(dx)],-1);N/=np.linalg.norm(N,axis=-1,keepdims=True)
 kasar=(.86+.05*n2-.16*ban-.3*oli-.12*CAT-.38*m).clip(.3,.97);ORM=setengah(np.stack([np.ones_like(kasar),kasar,(m*.8+gores*.4).clip(0,1)],-1))
 gbr=lambda a:Image.fromarray((a*255+.5).clip(0,255).astype('u1'))
 # penahan semburan: baja berjelaga, petak ubin pendingin, tepi merah putih
 def cat_jbd():
-    w,h=1408,576;r=np.random.default_rng(5);y,x=np.mgrid[:h,:w].astype('f4');n=blur(r.standard_normal((h,w)),2)*7;q=blur(r.standard_normal((h,w)),30)*100;c=.10*(1+.12*n+.10*q);f=np.minimum.reduce([x%64,y%64]);c=np.where(f<2.5,c*.45,c)
+    w,h=1408,576;r=np.random.default_rng(5);y,x=np.mgrid[:h,:w].astype('f4');n=blur(r.standard_normal((h,w)),2)*7;q=blur(r.standard_normal((h,w)),30)*100;c=.05*(1+.12*n+.10*q);f=np.minimum.reduce([x%64,y%64]);c=np.where(f<2.5,c*.45,c)
     c=np.repeat(c[...,None],3,-1)*[1,.98,.95];j=(((x-w/2)/(w*.42))**2+((y-h*.42)/(h*.5))**2);c*=(1-.72*np.exp(-j*1.2))[...,None]
     s=((x//64)%2)[...,None];t=(y>h-34)[...,None];c=np.where(t,np.where(s,[.42,.03,.02],[.5,.5,.48])*(1+.15*n[...,None])*.8,c);c=c.clip(.003,1);return np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055)
 
@@ -160,18 +160,18 @@ def lama(t):
     i=t['index']
     if i not in jadi:jadi[i]=tekstur(gambar(i).resize((UKURAN[i],)*2,Image.LANCZOS))
     return jadi[i]
-semua=[]
+REDUP=.6;semua=[] # cat aslinya terlalu putih di bawah matahari Unreal
 for m in g['materials']:
     nama=m['name']
     if nama=='paint_bump':continue # sudah masuk gambar dek
-    P_,U_,I_=M[nama];pbr={k:lama(v) if k.endswith('Texture') else v for k,v in m['pbrMetallicRoughness'].items()};semua.append(prim(P_,U_,I_[~rata] if nama=='concrete_baked' else I_,bahan(nama,**pbr)))
+    P_,U_,I_=M[nama];pbr={k:lama(v) if k.endswith('Texture') else v for k,v in m['pbrMetallicRoughness'].items()};pbr['baseColorFactor']=[v*REDUP for v in pbr.get('baseColorFactor',[1,1,1])[:3]]+[1];semua.append(prim(P_,U_,I_[~rata] if nama=='concrete_baked' else I_,bahan(nama,**pbr)))
 P_,_,I_=M['concrete_baked'];X,Y=xy(P_[:,2],P_[:,0],1);P2=P_.copy();P2[np.abs(P2[:,1]-DEK)<.03,1]=DEK
 semua.append(prim(P2,np.stack([X/W,Y/H],1),I_[rata],bahan('dek',tekstur(gbr(N*.5+.5)),baseColorTexture=tekstur(gbr(srgb),90),metallicRoughnessTexture=tekstur(gbr(ORM)))))
 baja=bahan('baja',baseColorFactor=[.11,.11,.11,1],metallicFactor=.6,roughnessFactor=.5);semua.append(prim(*rumah(),baja));node('kapal',semua)
 tahan=bahan('jbd',baseColorTexture=tekstur(gbr(cat_jbd())),metallicFactor=.2,roughnessFactor=.7);a,r=jbd()
 for i,(q,t,l) in enumerate(KAT):
     yaw=np.arctan2(t[0],t[2]);node(f'jbd{i}',[prim(*a,tahan),prim(*r,baja)],q+t*ENGSEL,yaw);node(f'kait{i}',[prim(*kait(),bahan('kait',baseColorFactor=[.35,.3,.12,1],metallicFactor=.5,roughnessFactor=.5) if not i else len(js['materials'])-1)],q+t*MAJU,yaw)
-node('kawat',[prim(*Bentuk().batang([0,0,0],[0,0,1],.03).jadi(),bahan('kawat',baseColorFactor=[.06,.055,.05,1],metallicFactor=.7,roughnessFactor=.45))])
+node('kawat',[prim(*Bentuk().batang([0,0,0],[0,0,1],.045).jadi(),bahan('kawat',baseColorFactor=[.06,.055,.05,1],metallicFactor=.7,roughnessFactor=.45))])
 js['buffers']=[dict(byteLength=len(isi))];j=json.dumps(js,separators=(',',':')).encode();j+=b' '*(-len(j)%4);isi.extend(b'\0'*(-len(isi)%4))
 open(OUT,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(j)+len(isi))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(isi),b'BIN\0')+isi)
 f=lambda *v:'{'+', '.join(f'{x:.5g}' for x in v)+'}'

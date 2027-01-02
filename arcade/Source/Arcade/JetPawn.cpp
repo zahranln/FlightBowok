@@ -30,6 +30,7 @@ AJetPawn::AJetPawn()
 	Mata->SetUsingAbsoluteRotation(true);
 	Suara = CreateDefaultSubobject<USuaraJet>(TEXT("Suara"));
 	Suara->SetupAttachment(Akar);
+	Suara->bAutoActivate = true; // bawaannya mati di USynthComponent, tanpa ini Unreal tidak pernah meminta suaranya
 	Suara->bAllowSpatialization = false; // kiri kanannya sudah diatur Bunyi.h
 }
 
@@ -124,8 +125,8 @@ void AJetPawn::Pilih(int32 N)
 		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		M->SetupAttachment(Akar);
 		M->RegisterComponent();
-		const bool bApi = O.Nama.ToString().StartsWith(TEXT("flame"));
-		if (bApi)
+		const bool bSembur = O.Nama.ToString().StartsWith(TEXT("flame"));
+		if (bSembur)
 		{
 			// api afterburner: kerucut halus sebesar api di file (F-22 gepeng), pangkalnya sedikit masuk ke nosel. Digambar bahan M_Api
 			float RY = 20, RZ = 20, L = 400;
@@ -383,7 +384,7 @@ void AJetPawn::Uji(float Dt)
 		UE_LOG(LogUji, Display, TEXT("%s: %.1f fps (GPU %.1f, CPU game %.1f, CPU gambar %.1f ms), %s, sirip bergeser %.2f cm%s"), A.Nama, Gambar / FMath::Max(Waktu, .001f), Gpu / FMath::Max(Gambar, 1), CpuGame / FMath::Max(Gambar, 1), CpuGambar / FMath::Max(Gambar, 1), bJatuh ? *Kabar : TEXT("terbang"), Geser, Geser > 1 ? TEXT(" GAGAL") : TEXT(""));
 		const float Puncak = Suara->M.Puncak.exchange(0);
 		const int32 Terisi = Suara->Terisi();
-		if (Terisi) UE_LOG(LogUji, Display, TEXT("%s: suara terkeras %.2f, %d contoh%s"), A.Nama, Puncak, Terisi, Puncak > .02f && Puncak < 1 ? TEXT("") : TEXT(" GAGAL"));
+		if (Terisi) { UE_LOG(LogUji, Display, TEXT("%s: suara terkeras %.2f, %d contoh%s"), A.Nama, Puncak, Terisi, Puncak > .02f && Puncak < 1 ? TEXT("") : TEXT(" GAGAL")); }
 		else UE_LOG(LogUji, Display, TEXT("%s: suara tidak diminta Unreal%s"), A.Nama, FParse::Param(FCommandLine::Get(), TEXT("nosound")) ? TEXT(" (-nosound)") : TEXT(" GAGAL"));
 	}
 	Lama = Waktu = CpuGame = CpuGambar = Gpu = 0;

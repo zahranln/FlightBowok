@@ -272,8 +272,8 @@ void AJetPawn::Uji(float Dt)
 	if (Adegan == UE_ARRAY_COUNT(Semua) - 1)
 	{
 		// buka menu, lalu batas fps dilepas dan dipasang lagi lewat tombol sungguhan; hasilnya di log
-		static const TPair<float, FKey> Tekan[] = {{1.f, EKeys::Escape}, {1.3f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Enter}};
-		for (const auto& K : Tekan) if (Lama - Dt <= K.Key && Lama > K.Key) for (const EInputEvent E : {IE_Pressed, IE_Released}) CastChecked<APlayerController>(GetController())->InputKey(K.Value, E, 1, false);
+		static const struct { float T; FKey Key; } Tekan[] = {{1.f, EKeys::Escape}, {1.3f, EKeys::Down}, {1.6f, EKeys::Enter}, {1.9f, EKeys::Enter}};
+		for (const auto& K : Tekan) if (Lama - Dt <= K.T && Lama > K.T) for (const EInputEvent E : {IE_Pressed, IE_Released}) CastChecked<APlayerController>(GetController())->InputKey(K.Key, E, 1, false);
 	}
 	if (Adegan >= 0)
 	{

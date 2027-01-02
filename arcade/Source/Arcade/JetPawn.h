@@ -33,6 +33,7 @@ private:
 	Fisika::Kendali Tombol(class APlayerController* PC, float Dt);
 	void Gerakkan();
 	void Kamera(float Dt);
+	float Goncangan() const { return (float)(J.goyang * std::min(1., J.V / 40)); } // getaran stall, 0 sampai 1
 	void Uji(float Dt);
 	void BatasFps();
 	void Menu(class APlayerController* PC);

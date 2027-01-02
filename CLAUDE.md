@@ -30,6 +30,7 @@ Jangan baca `FlightBowok.html`, `build/`, atau file `.glb`: isinya jutaan karakt
 - Uji di Unreal: `UE4Editor.exe Arcade.uproject -game -uji -RenderOffScreen -nosound -unattended -log`. Gambarnya di `arcade/Saved/Uji`, fps dan waktu GPU/CPU-nya di `arcade/Saved/Logs`. Tambah `-rinci` untuk waktu GPU tiap tahap; pakai itu untuk membandingkan, karena waktu GPU di baris `LogUji` mentok 16,7 ms waktu fps dibatasi.
 - Fps dibatasi 60 supaya kipas laptop pelan, juga waktu uji; pilihan tanpa batas ada di menu Esc (`Menu()` di `JetPawn.cpp`). `-tanpabatas` hanya kalau pemilik mengizinkan uji yang berisik.
 - Bagian yang digerakkan tiap gambar: isi ulang letak dan putarannya sekaligus (`SetRelativeLocationAndRotation`). `SetRelativeRotation` saja menumpuk sisa pembulatan sampai bagiannya lepas. `-uji` mencatatnya sebagai `sirip bergeser`.
+- Stall (`j.goyang` di `step()` dan `Fisika.h`, 0 sampai 1, .5 = mulai stall): hidung jatuh mengikuti arah terbang (`jatuh`), sayap oleng, badan dan kamera bergetar. Permintaan pemilik. `uji.js` memeriksa hidungnya, adegan uji `stall` memeriksa olengnya.
 - Kamera arcade: stik kanan atau mouse ke atas = kamera naik (pandangan hidung: melihat ke atas), diam di arah terakhir, kembali lurus cuma lewat tekan stik kanan atau P. Ini permintaan pemilik. Adegan uji `kamera` memeriksanya; `GAGAL` di log berarti rusak.
 - Sumbu: fisika x timur, y utara, z atas (m). Unreal y dibalik dan cm: `KeUnreal()`. GLB ke Unreal: (z, -x, y).
 

@@ -504,7 +504,7 @@ function step(j,c,dt,ground){
   // goyang: 0 terbang biasa, .5 daya angkat terbesarnya pas menahan berat jet (stall), 1 jauh di bawah itu. Udaranya lepas dari sayap, jadi jetnya oleng dan mengangguk
   j.goyang=j.ground||man?0:clamp(2.5-2*Q*A*(1.665+flap)*(1-.35*j.sweep)/W,0,1);
   const go=j.goyang*clamp(V/40,0,1)*(.4+.6*Math.min(1,Math.abs(a)/.3)),t=j.t;
-  let q=pitch*(pitch>0?gmax:gmax*.45)*au;
+  let q=pitch*(pitch>0?gmax:gmax*.8)*au;
   if(q>0)q*=clamp((lim-a)/.15,0,1);if(q<0)q*=clamp((a+.2)/.1,0,1);
   if(!j.ground){q+=Math.min(1.2,Math.max(0,-a-.27)*2.5)-Math.min(1.2,Math.max(0,a-lim+.08)*2.5);if(V>3)q-=jatuh*clamp(Math.atan2(-vu,vf)*2,-.9,.9)}
   // stik dilepas: komputer terbang menjaga arah lintasan (naik, datar, atau turun) yang terakhir

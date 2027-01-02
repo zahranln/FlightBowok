@@ -88,7 +88,7 @@ inline Tabrak Langkah(Jet& j, const Kendali& c, double dt, double tanah, const P
 	// goyang: 0 terbang biasa, .5 daya angkat terbesarnya pas menahan berat jet (stall), 1 jauh di bawah itu. Udaranya lepas dari sayap, jadi jetnya oleng dan mengangguk
 	j.goyang = j.ground || j.man ? 0 : Jepit(2.5 - 2 * Q * A * (1.665 + j.gearPos * .35) * (1 - .35 * j.sweep) / W, 0, 1);
 	const double go = j.goyang * Jepit(V / 40, 0, 1) * (.4 + .6 * std::min(1., std::abs(a) / .3)), t = j.t;
-	double q = pitch * (pitch > 0 ? gmax : gmax * .45) * au;
+	double q = pitch * (pitch > 0 ? gmax : gmax * .8) * au;
 	if (q > 0) q *= Jepit((lim - a) / .15, 0, 1);
 	if (q < 0) q *= Jepit((a + .2) / .1, 0, 1);
 	if (!j.ground)
